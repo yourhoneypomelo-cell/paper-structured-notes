@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.tmp/
+# the papers of the bench cases are downloaded with bench/fetch_papers.py
+bench/cases/*/input/materials/

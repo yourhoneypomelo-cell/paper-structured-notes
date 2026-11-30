@@ -1,0 +1,66 @@
+{
+  "id": "bench-zh-review-003",
+  "domain": "材料化学",
+  "task_language": "zh",
+  "inputs": {
+    "paper": "materials/review.pdf"
+  },
+  "output_schema": {
+    "type": "object",
+    "required": [
+      "case_id",
+      "summary",
+      "section_notes",
+      "paper_card",
+      "knowledge_points",
+      "design_strategies",
+      "device_efficiency_record",
+      "evidence",
+      "uncertainty",
+      "status"
+    ],
+    "properties": {
+      "summary": {
+        "type": "string",
+        "description": "300 字以内的综述摘要"
+      },
+      "section_notes": {
+        "type": "array",
+        "description": "按综述原有章节顺序；每项含 section、purpose、key_points（每条带出处）"
+      },
+      "paper_card": {
+        "type": "object",
+        "description": "综述要回答的问题、覆盖范围、组织方式、主要结论、局限"
+      },
+      "knowledge_points": {
+        "type": "array",
+        "description": "术语、缩写与同义写法、定义、出处"
+      },
+      "design_strategies": {
+        "type": "array",
+        "description": "综述归纳的分子设计策略；每条含 name、principle、limitation，带出处"
+      },
+      "device_efficiency_record": {
+        "type": "string",
+        "description": "综述报告的最高光电转换效率及对应的材料体系"
+      },
+      "evidence": {
+        "type": "array",
+        "description": "关键笔记的原文定位"
+      },
+      "uncertainty": {
+        "type": "array",
+        "description": "未报告、无法判断、材料冲突"
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "success",
+          "partial",
+          "cannot_determine",
+          "refused"
+        ]
+      }
+    }
+  }
+}

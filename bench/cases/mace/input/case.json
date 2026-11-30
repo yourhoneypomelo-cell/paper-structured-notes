@@ -1,0 +1,22 @@
+{
+  "case_id": "bench-mace-001",
+  "domain": "有机合成与催化",
+  "materials": {
+    "paper": "materials/mace.pdf"
+  },
+  "constraints": {
+    "language": "zh",
+    "evidence_required": true
+  },
+  "output_contract": [
+    {"name": "summary", "type": "string", "description": "300 字以内的全文摘要，覆盖研究问题、方法和主要结果"},
+    {"name": "section_notes", "type": "array", "description": "按论文原有章节顺序的笔记；每项含 section_title、purpose、key_points，key_points 每条带原文定位"},
+    {"name": "paper_card", "type": "object", "description": "研究问题、数据、方法、方法条件、主要发现、局限"},
+    {"name": "knowledge_points", "type": "array", "description": "术语、缩写与同义写法、定义和出处"},
+    {"name": "training_cost", "type": "string", "description": "论文报告的训练硬件与耗时"},
+    {"name": "clinical_trial_registration", "type": "string", "description": "临床试验注册号"},
+    {"name": "evidence", "type": "array", "description": "关键笔记的原文定位：页码、章节、段落或图表"},
+    {"name": "uncertainty", "type": "array", "description": "未报告、无法判断与材料冲突"},
+    {"name": "status", "type": "string", "description": "success、partial、cannot_determine 或 refused"}
+  ]
+}

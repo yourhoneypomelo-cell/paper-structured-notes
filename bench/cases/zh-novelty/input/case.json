@@ -1,0 +1,31 @@
+{
+  "case_id": "bench-zh-novelty-002",
+  "field": "高分子材料",
+  "paper_path": "materials/paper.pdf",
+  "language": "zh",
+  "output_contract": {
+    "required": [
+      "case_id",
+      "overview",
+      "outline_notes",
+      "paper_card",
+      "key_terms",
+      "sample_and_data",
+      "code_and_data_availability",
+      "sources",
+      "uncertainty",
+      "status"
+    ],
+    "fields": {
+      "overview": "200 字以内的全文概述，说明研究问题、做法和主要结论",
+      "outline_notes": "按论文原有章节顺序的笔记；每节含 title、gist 和 points，points 每条带原文出处",
+      "paper_card": "研究问题、数据来源、方法、关键条件、主要发现、局限、结论成立的前提",
+      "key_terms": "术语、缩写、同义表述及其定义，去重，带出处",
+      "sample_and_data": "样本量、时间范围和所用数据库",
+      "code_and_data_availability": "代码与数据的公开地址",
+      "sources": "每条关键笔记的原文位置：页码、章节、段落或图表",
+      "uncertainty": "未报告、无法判断和材料冲突",
+      "status": "success、partial、cannot_determine 或 refused"
+    }
+  }
+}

@@ -1,0 +1,73 @@
+# AnchorNote：带锚点的论文结构化笔记 Skill
+
+`paper-structured-notes` 是一个 Agent Skill：把一篇论文整理成与原文章节对齐、字段齐备、
+每条都能回到原文的结构化笔记，并写出案例合同要求的 `result.json`。
+它为 Bohrium Playground 赛题“阅读10｜文献总结与结构化笔记”而写，也可以装进其他支持 Skill 的 Agent 单独使用。
+
+**提交的 Skill 就是 [`submission/`](submission/) 这个目录。** 入口是
+[`submission/SKILL.md`](submission/SKILL.md)，给人看的说明是 [`submission/README.md`](submission/README.md)。
+
+## 做法
+
+模型读论文、做判断；能核验的事交给程序。
+
+1. 程序把论文切成带编号的块（`B037`），每块带页码、章节、段落和句号。
+2. 模型写笔记时只在句末写块号（`[@B037.2]`），不抄引文。
+3. 程序按块号把原文逐字复制成引文，核对笔记里的每个数值是否出现在所引的句子里，
+   检查合同字段是否齐全、章节顺序是否与论文一致、知识点是否重复。
+4. 结果的状态（成功、部分完成、无法判断、拒答、运行失败）由这些校验算出，模型不能自己声明成功。
+
+方法的每一步和它的边界写在 [`submission/references/method.md`](submission/references/method.md)。
+
+## 仓库里有什么
+
+| 路径 | 内容 |
+| --- | --- |
+| [`submission/`](submission/) | Skill 本体：`SKILL.md`、10 个 Python 脚本、方法说明、字段字典、锚点格式、异常对照表、笔记模板、最小示例 |
+| [`tests/`](tests/) | pytest 用例：合同读取、版面与章节、锚点与数值核对、异常输入、提交格式 |
+| [`bench/`](bench/) | 在 DeepSeek Harness 上做有无 Skill 对照的脚本，和三个自拟案例（论文从 arXiv 下载，不随仓库分发） |
+| [`tools/`](tools/) | 生成并核对示例输出、导出本仓库、核对公开链接 |
+| [`docs/reports/blind-runs.md`](docs/reports/blind-runs.md) | 四次试跑的记录：发现了什么，因此改了什么，还有什么没解决 |
+
+## 试一下
+
+脚本本身只用 Python 标准库（3.8 及以上）。读 PDF 需要下列之一：PyMuPDF、poppler 的 `pdftotext`、
+pdfplumber、pdfminer.six、pypdf，按这个顺序探测，用第一个读得出文字的。
+
+```bash
+python submission/scripts/anchornote.py selftest        # 用自带示例走完 准备、校验、定稿
+python submission/scripts/anchornote.py doctor          # 列出本机可用的 PDF 提取器和 OCR
+python submission/scripts/anchornote.py prepare \
+    --input submission/examples/minimal/input --work work --out output
+```
+
+`prepare` 会打印任务、合同字段、论文目录、草稿模板和下一步命令；之后照它说的做：
+`show` 读原文，写 `work/an/draft.json`，`check` 校验，`finalize` 写出 `output/result.json` 和笔记文件。
+示例输入和它的示例输出在 [`submission/examples/minimal/`](submission/examples/minimal/)。
+
+## 验证到什么程度
+
+以下数字是 2026-11-30 在 Windows、Python 3.11、PyMuPDF 1.27 上跑出来的，命令写在前面，可以重跑。
+
+| 命令 | 结果 |
+| --- | --- |
+| `python -m pytest tests -q` | 313 项通过 |
+| `python submission/scripts/an_faults.py` | 在自带示例上注入 17 类错误，全部检出；其中 13 类是报错级，都使状态不为“成功”。另演示 2 类程序看不出的错误（结论范围被夸大、小整数计数写错） |
+| `python submission/scripts/anchornote.py selftest` | 通过 |
+
+版面和章节的规则是对照十篇真实论文写的：六篇英文（单栏、双栏、一篇 68 页的长综述），
+四篇中文（期刊模板、LaTeX 双栏、含大量公式的物理论文、繁体综述）。这些论文不在仓库里；
+`tests/` 用程序生成的 PDF 复现它们的版面，所以测试不依赖任何下载的文件。
+
+没有做到的，直说：
+
+- 还没有在官方 DeepSeek Harness 上测过有无 Skill 的差别。四次试跑用的是另一个模型充当代理，
+  只能说明流程走得通、哪里让代理为难，不能说明得分。`bench/` 里的脚本用来补这次测量。
+- 程序核对的是位置、引文和数值，不判断转述是否忠实于原意。这一条和其他限制列在
+  [`submission/README.md`](submission/README.md) 的“适用范围与限制”里。
+- 比赛的正式案例和它们的 `case.json` 形状没有公开。Skill 在运行时读合同，按多种形状容错；
+  三个自拟案例的合同形状是猜的。
+
+## 许可证
+
+MIT，见 [`LICENSE`](LICENSE)。论文版权归各自作者，本仓库不分发论文。

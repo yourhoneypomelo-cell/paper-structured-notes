@@ -1,0 +1,683 @@
+{
+  "_example_notice": "示意输出：由自带示例输入（examples/minimal/input，虚构短文）和示例草稿（draft.example.json）实际运行生成，仅用于说明输出结构，不是任何正式评测案例的结果。",
+  "case_id": "example-minimal-001",
+  "summary": "研究搅拌速度对模型酯化反应产率的影响：搅拌速度从 200 rpm 提高到 600 rpm，产率从 61.0% 升至 84.5% [E1 L9]；超过 600 rpm 后产率不再提高 [E2 L9]。",
+  "section_notes": [
+    {
+      "sec": "S3",
+      "title": "1 Introduction",
+      "blocks": "B006-B007",
+      "role": "提出问题",
+      "summary": "两相混合不良时传质可能限制液相酯化速率，已有报道对搅拌是否重要说法不一。",
+      "points": [
+        "两相混合不良时，传质会限制液相酯化的速率 [E13 L15 §1 ¶1 s1]",
+        "本文要回答产率在哪个搅拌速度下不再依赖传质 [E3 L15 §1 ¶1 s3]"
+      ],
+      "link": "引出第 2 节按搅拌速度分组的实验设计"
+    },
+    {
+      "sec": "S4",
+      "title": "2 Methods",
+      "blocks": "B008-B009",
+      "role": "方法",
+      "summary": "给出反应器、温度、时间、配比、催化剂用量和四个搅拌速度。",
+      "points": [
+        "250 mL 间歇反应器，80 °C，120 min [E4 L21 §2 ¶1 s1]",
+        "搅拌速度取 200、400、600、800 rpm [E6 L21 §2 ¶1 s3]"
+      ],
+      "link": "这些条件是第 3 节结果成立的前提"
+    },
+    {
+      "sec": "S5",
+      "title": "3 Results",
+      "blocks": "B010-B013",
+      "role": "结果",
+      "summary": "产率随搅拌速度升高，到 600 rpm 后趋于平台。",
+      "points": [
+        "400 rpm 时产率为 75.3% [E14 L32 §3 table row3]",
+        "600 rpm 时为 84.5%，800 rpm 时为 84.9% [E15 L32 §3 table row4][E16 L32 §3 table row5]"
+      ],
+      "link": "平台现象交给第 4 节解释"
+    },
+    {
+      "sec": "S6",
+      "title": "4 Discussion",
+      "blocks": "B014-B015",
+      "role": "讨论",
+      "summary": "把 600 rpm 以上的平台解释为不再受传质限制，并说明局限。",
+      "points": [
+        "600 rpm 以上出现平台，说明反应不再受传质限制 [E17 L41 §4 ¶1 s1]"
+      ],
+      "link": "由此得到第 5 节的结论"
+    },
+    {
+      "sec": "S7",
+      "title": "5 Conclusion",
+      "blocks": "B016-B017",
+      "role": "结论",
+      "summary": "600 rpm 已足够。",
+      "points": [
+        "600 rpm 的搅拌速度已足够，更快没有进一步收益 [E10 L47 §5 ¶1]"
+      ],
+      "link": "回应引言提出的问题"
+    }
+  ],
+  "paper_card": {
+    "research_question": "搅拌速度达到多少时，产率不再受传质限制 [E3 L15 §1 ¶1 s3]",
+    "data_materials": "250 mL 间歇反应器中的模型酯化反应，每个条件重复三次 [E4 L21 §2 ¶1 s1][E5 L21 §2 ¶1 s4]",
+    "methods": "在 200、400、600、800 rpm 四个搅拌速度下比较产率 [E6 L21 §2 ¶1 s3]",
+    "key_conditions": "80 °C 反应 120 min [E4 L21 §2 ¶1 s1]；酸醇摩尔比 1:3，催化剂用量 2.0 wt% [E7 L21 §2 ¶1 s2]",
+    "main_findings": [
+      "产率从 200 rpm 时的 61.0% 升至 600 rpm 时的 84.5% [E8 L27 §3 ¶1 s2]",
+      "800 rpm 时产率为 84.9%，与 600 rpm 的差别在 1.2 个百分点的实验误差之内 [E9 L27 §3 ¶1 s2-3]"
+    ],
+    "conclusions": "对该模型酯化反应，600 rpm 的搅拌速度已经足够，继续加快没有额外收益 [E10 L47 §5 ¶1]",
+    "limitations": [
+      "【作者自述】只用了一种反应器尺寸，放大后阈值可能不同 [E11 L41 §4 ¶1 s2]"
+    ],
+    "preconditions": [
+      "结论在文中所述的温度和催化剂用量下成立 [E12 L41 §4 ¶1 s3]"
+    ]
+  },
+  "knowledge_points": [
+    {
+      "term": "液相酯化",
+      "aliases": [
+        "LPE",
+        "liquid-phase esterification"
+      ],
+      "type": "concept",
+      "statement": "两相混合不良时，其速率可能受传质限制 [E13 L15 §1 ¶1 s1]",
+      "locator": "E13 L15 §1 ¶1 s1"
+    },
+    {
+      "term": "传质限制的消失",
+      "aliases": [
+        "mass transfer limitation"
+      ],
+      "type": "finding",
+      "statement": "搅拌速度高于 600 rpm 后产率出现平台，表明反应不再受传质限制 [E17 L41 §4 ¶1 s1]",
+      "locator": "E17 L41 §4 ¶1 s1"
+    }
+  ],
+  "funding": "【原文未报告】全文没有资助或经费说明（已检索：funding=0 处；grant=0 处；supported by=0 处）",
+  "evidence": [
+    {
+      "ref": "E1",
+      "locator": "L9 §Abstract ¶1 s2",
+      "page": null,
+      "source_line": 9,
+      "section": "Abstract",
+      "paragraph": 1,
+      "block": "B005",
+      "sentences": [2],
+      "type": "para",
+      "quote": "Raising the stirring speed from 200 rpm to 600 rpm increased the yield from 61.0% to 84.5%.",
+      "verbatim": true,
+      "numbers_check": "pass",
+      "sentence_selected_by": "explicit",
+      "used_in": [
+        "contract.summary"
+      ]
+    },
+    {
+      "ref": "E2",
+      "locator": "L9 §Abstract ¶1 s3",
+      "page": null,
+      "source_line": 9,
+      "section": "Abstract",
+      "paragraph": 1,
+      "block": "B005",
+      "sentences": [3],
+      "type": "para",
+      "quote": "Above 600 rpm the yield did not improve further.",
+      "verbatim": true,
+      "numbers_check": "pass",
+      "sentence_selected_by": "explicit",
+      "used_in": [
+        "contract.summary"
+      ]
+    },
+    {
+      "ref": "E3",
+      "locator": "L15 §1 ¶1 s3",
+      "page": null,
+      "source_line": 15,
+      "section": "1 Introduction",
+      "paragraph": 1,
+      "block": "B007",
+      "sentences": [3],
+      "type": "para",
+      "quote": "This work asks at which stirring speed the yield stops depending on mass transfer.",
+      "verbatim": true,
+      "numbers_check": "n/a",
+      "sentence_selected_by": "explicit",
+      "used_in": [
+        "notes.card.research_question",
+        "notes.sections[0].points[1]"
+      ]
+    },
+    {
+      "ref": "E4",
+      "locator": "L21 §2 ¶1 s1",
+      "page": null,
+      "source_line": 21,
+      "section": "2 Methods",
+      "paragraph": 1,
+      "block": "B009",
+      "sentences": [1],
+      "type": "para",
+      "quote": "Reactions were run in a 250 mL batch reactor at 80 °C for 120 min.",
+      "verbatim": true,
+      "numbers_check": "pass",
+      "sentence_selected_by": "explicit",
+      "used_in": [
+        "notes.card.data_materials",
+        "notes.card.key_conditions",
+        "notes.sections[1].points[0]"
+      ]
+    },
+    {
+      "ref": "E5",
+      "locator": "L21 §2 ¶1 s4",
+      "page": null,
+      "source_line": 21,
+      "section": "2 Methods",
+      "paragraph": 1,
+      "block": "B009",
+      "sentences": [4],
+      "type": "para",
+      "quote": "Each condition was repeated three times.",
+      "verbatim": true,
+      "numbers_check": "pass",
+      "sentence_selected_by": "explicit",
+      "used_in": [
+        "notes.card.data_materials"
+      ]
+    },
+    {
+      "ref": "E6",
+      "locator": "L21 §2 ¶1 s3",
+      "page": null,
+      "source_line": 21,
+      "section": "2 Methods",
+      "paragraph": 1,
+      "block": "B009",
+      "sentences": [3],
+      "type": "para",
+      "quote": "Stirring speeds of 200, 400, 600 and 800 rpm were tested.",
+      "verbatim": true,
+      "numbers_check": "pass",
+      "sentence_selected_by": "explicit",
+      "used_in": [
+        "notes.card.methods",
+        "notes.sections[1].points[1]"
+      ]
+    },
+    {
+      "ref": "E7",
+      "locator": "L21 §2 ¶1 s2",
+      "page": null,
+      "source_line": 21,
+      "section": "2 Methods",
+      "paragraph": 1,
+      "block": "B009",
+      "sentences": [2],
+      "type": "para",
+      "quote": "The acid to alcohol molar ratio was 1:3 and the catalyst loading was 2.0 wt%.",
+      "verbatim": true,
+      "numbers_check": "pass",
+      "sentence_selected_by": "explicit",
+      "used_in": [
+        "notes.card.key_conditions"
+      ]
+    },
+    {
+      "ref": "E8",
+      "locator": "L27 §3 ¶1 s2",
+      "page": null,
+      "source_line": 27,
+      "section": "3 Results",
+      "paragraph": 1,
+      "block": "B011",
+      "sentences": [2],
+      "type": "para",
+      "quote": "The yield rose from 61.0% at 200 rpm to 84.5% at 600 rpm.",
+      "verbatim": true,
+      "numbers_check": "pass",
+      "sentence_selected_by": "explicit",
+      "used_in": [
+        "notes.card.main_findings[0]"
+      ]
+    },
+    {
+      "ref": "E9",
+      "locator": "L27 §3 ¶1 s2-3",
+      "page": null,
+      "source_line": 27,
+      "section": "3 Results",
+      "paragraph": 1,
+      "block": "B011",
+      "sentences": [2, 3],
+      "type": "para",
+      "quote": "The yield rose from 61.0% at 200 rpm to 84.5% at 600 rpm. At 800 rpm the yield was 84.9%, which is within the experimental error of 1.2 percentage points.",
+      "verbatim": true,
+      "numbers_check": "pass",
+      "sentence_selected_by": "explicit",
+      "used_in": [
+        "notes.card.main_findings[1]"
+      ]
+    },
+    {
+      "ref": "E10",
+      "locator": "L47 §5 ¶1",
+      "page": null,
+      "source_line": 47,
+      "section": "5 Conclusion",
+      "paragraph": 1,
+      "block": "B017",
+      "sentences": [1],
+      "type": "para",
+      "quote": "For this model esterification a stirring speed of 600 rpm is sufficient; faster stirring gives no further gain in yield.",
+      "verbatim": true,
+      "numbers_check": "pass",
+      "sentence_selected_by": "whole",
+      "used_in": [
+        "notes.card.conclusions",
+        "notes.sections[4].points[0]"
+      ]
+    },
+    {
+      "ref": "E11",
+      "locator": "L41 §4 ¶1 s2",
+      "page": null,
+      "source_line": 41,
+      "section": "4 Discussion",
+      "paragraph": 1,
+      "block": "B015",
+      "sentences": [2],
+      "type": "para",
+      "quote": "A limitation of this study is that only one reactor size was used, so the threshold may differ at larger scale.",
+      "verbatim": true,
+      "numbers_check": "n/a",
+      "sentence_selected_by": "explicit",
+      "used_in": [
+        "notes.card.limitations[0]"
+      ]
+    },
+    {
+      "ref": "E12",
+      "locator": "L41 §4 ¶1 s3",
+      "page": null,
+      "source_line": 41,
+      "section": "4 Discussion",
+      "paragraph": 1,
+      "block": "B015",
+      "sentences": [3],
+      "type": "para",
+      "quote": "The results hold for the stated temperature and catalyst loading.",
+      "verbatim": true,
+      "numbers_check": "n/a",
+      "sentence_selected_by": "explicit",
+      "used_in": [
+        "notes.card.preconditions[0]"
+      ]
+    },
+    {
+      "ref": "E13",
+      "locator": "L15 §1 ¶1 s1",
+      "page": null,
+      "source_line": 15,
+      "section": "1 Introduction",
+      "paragraph": 1,
+      "block": "B007",
+      "sentences": [1],
+      "type": "para",
+      "quote": "Mass transfer can limit the rate of liquid-phase esterification (LPE) when the two phases mix poorly.",
+      "verbatim": true,
+      "numbers_check": "n/a",
+      "sentence_selected_by": "explicit",
+      "used_in": [
+        "notes.sections[0].points[0]",
+        "notes.knowledge_points[0].statement"
+      ]
+    },
+    {
+      "ref": "E14",
+      "locator": "L32 §3 table row3",
+      "page": null,
+      "source_line": 32,
+      "section": "3 Results",
+      "paragraph": null,
+      "block": "B013",
+      "sentences": [3],
+      "type": "table",
+      "quote": "400 | 75.3",
+      "verbatim": true,
+      "numbers_check": "pass",
+      "sentence_selected_by": "explicit",
+      "used_in": [
+        "notes.sections[2].points[0]"
+      ]
+    },
+    {
+      "ref": "E15",
+      "locator": "L32 §3 table row4",
+      "page": null,
+      "source_line": 32,
+      "section": "3 Results",
+      "paragraph": null,
+      "block": "B013",
+      "sentences": [4],
+      "type": "table",
+      "quote": "600 | 84.5",
+      "verbatim": true,
+      "numbers_check": "pass",
+      "sentence_selected_by": "explicit",
+      "used_in": [
+        "notes.sections[2].points[1]"
+      ]
+    },
+    {
+      "ref": "E16",
+      "locator": "L32 §3 table row5",
+      "page": null,
+      "source_line": 32,
+      "section": "3 Results",
+      "paragraph": null,
+      "block": "B013",
+      "sentences": [5],
+      "type": "table",
+      "quote": "800 | 84.9",
+      "verbatim": true,
+      "numbers_check": "pass",
+      "sentence_selected_by": "explicit",
+      "used_in": [
+        "notes.sections[2].points[1]"
+      ]
+    },
+    {
+      "ref": "E17",
+      "locator": "L41 §4 ¶1 s1",
+      "page": null,
+      "source_line": 41,
+      "section": "4 Discussion",
+      "paragraph": 1,
+      "block": "B015",
+      "sentences": [1],
+      "type": "para",
+      "quote": "The plateau above 600 rpm indicates that the reaction is no longer limited by mass transfer.",
+      "verbatim": true,
+      "numbers_check": "pass",
+      "sentence_selected_by": "explicit",
+      "used_in": [
+        "notes.sections[3].points[0]",
+        "notes.knowledge_points[1].statement"
+      ]
+    }
+  ],
+  "uncertainty": [
+    {
+      "kind": "not_reported",
+      "label": "原文未报告",
+      "detail": "全文没有资助或经费说明",
+      "field": "funding",
+      "searched": [
+        {
+          "term": "funding",
+          "hits": 0
+        },
+        {
+          "term": "grant",
+          "hits": 0
+        },
+        {
+          "term": "supported by",
+          "hits": 0
+        }
+      ]
+    },
+    {
+      "kind": "parse_limit",
+      "label": "解析局限",
+      "detail": "paper.md 没有页码信息，锚点用章节、段落和源文件行号定位"
+    }
+  ],
+  "status": {
+    "state": "success",
+    "label": "成功",
+    "reasons": [
+      "合同字段全部填写或已声明缺失；锚点全部解析，数值与所引证据一致",
+      "1 个字段原文未提供依据，已如实声明"
+    ],
+    "parse": {
+      "state": "ok",
+      "reason": null
+    },
+    "contract": {
+      "required": 8,
+      "filled": 8,
+      "declared_missing": 1,
+      "unfilled": []
+    },
+    "anchors": {
+      "references": 24,
+      "resolved": 24,
+      "unresolved": 0,
+      "evidence_entries": 17,
+      "numbers_checked": 38,
+      "numbers_failed": 0
+    },
+    "human_takeover": [
+      "funding：声明为原文未报告，如需补全请查原文以外的来源（补充材料、数据集原始文献）",
+      "转述是否忠实于引文含义需人工确认：对照 evidence 表的 quote 逐条核对"
+    ]
+  },
+  "sources": [
+    {
+      "file": "paper.md",
+      "role": "paper",
+      "kind": "markdown",
+      "sha256": "1980af9fa40af70be93fb8a6e8c055565fff0b8f2780b0a538f4577e1d8fa799",
+      "bytes": 1809,
+      "extractor": "markdown reader (standard library)",
+      "language": "en",
+      "title": "Effect of Stirring Speed on the Yield of a Model Esterification (Synthetic Example)",
+      "blocks": 17,
+      "parse": "ok"
+    },
+    {
+      "file": "case.json",
+      "role": "case",
+      "sha256": "4505e8d16a936d91211fab84b89ddac1e8e4d7014991237922246baf11f5e34f",
+      "bytes": 917
+    },
+    {
+      "file": "task.md",
+      "role": "task",
+      "sha256": "a6a8722fe37f72a0fc63ed0f223c68903c416d20d83bd28dd4be2ef18309ab23",
+      "bytes": 434
+    }
+  ],
+  "verification": {
+    "checks": [
+      {
+        "check": "parse_quality",
+        "result": "pass",
+        "detail": "解析状态 ok；1 个文档，17 块，7 个章节"
+      },
+      {
+        "check": "contract_coverage",
+        "result": "pass",
+        "detail": "必填 8，已填 8（其中声明缺失 1），未填 无"
+      },
+      {
+        "check": "anchors_resolve",
+        "result": "pass",
+        "detail": "24 处引用，0 处无法解析，形成 17 条证据"
+      },
+      {
+        "check": "quotes_verbatim",
+        "result": "pass",
+        "detail": "17 条引文全部由程序从索引原文复制，未经模型改写"
+      },
+      {
+        "check": "numbers_in_evidence",
+        "result": "pass",
+        "detail": "核对 38 个数值：38 个在证据中（1 个经扩展相邻句后命中），0 个未命中，0 个标为推算"
+      },
+      {
+        "check": "section_alignment",
+        "result": "pass",
+        "detail": "章节笔记 5 条，顺序与论文一致，缺少主要章节 无"
+      },
+      {
+        "check": "key_notes_anchored",
+        "result": "pass",
+        "detail": "关键笔记 19 条，带锚点 19 条"
+      },
+      {
+        "check": "knowledge_points_unique",
+        "result": "pass",
+        "detail": "知识点 2 条，重复 0 组"
+      },
+      {
+        "check": "missing_declared",
+        "result": "pass",
+        "detail": "声明缺失 1 项；检索词中有 0 个在原文有命中，需复核"
+      },
+      {
+        "check": "reading_coverage",
+        "result": "pass",
+        "detail": "可读块 17，已展示给模型 17（100%）；被引用但未展示 0 块"
+      }
+    ],
+    "machine_checked": [
+      "合同字段是否齐备（非空或已声明缺失）",
+      "锚点指向的块与句是否存在",
+      "引文是否为原文逐字内容（由程序从索引复制）",
+      "笔记中的数值是否出现在所引证据中",
+      "章节摘要（不带锚点）里的数值是否出现在该章节的原文中",
+      "带篇幅上限的合同字段去掉锚点后是否超限",
+      "笔记与证据句的升降、高低方向词是否相反（粗查，仅提示）",
+      "章节笔记是否按论文自身章节顺序并覆盖主要章节",
+      "知识点术语是否重复",
+      "声明“未报告”的检索词在全文中的命中数"
+    ],
+    "needs_human": [
+      "转述是否忠实于引文的含义（程序只核对数值、位置和方向词，不判断语义）",
+      "结论的适用范围是否被夸大（例如把特定条件下的结果写成普遍结论）",
+      "标为【读者推断】的局限与前提是否合理",
+      "章节之间承接关系（link）的表述",
+      "小于等于 12 的整数（如“3 种催化剂”）未做数值核对"
+    ]
+  },
+  "change_records": [
+    {
+      "step": "prepare",
+      "action": "extract",
+      "detail": "paper.md 用 markdown reader (standard library) 提取：- 页，17 块，6 个标题"
+    },
+    {
+      "step": "read",
+      "action": "show_and_find",
+      "detail": "分 1 次展示原文，检索 0 次"
+    },
+    {
+      "step": "check",
+      "action": "check_rounds",
+      "detail": "校验 1 轮：errors=0 warnings=0"
+    },
+    {
+      "step": "check",
+      "action": "anchor_extended",
+      "detail": "notes.card.main_findings[1]：数值 600 位于 B011 第 2 句，已把该句并入证据"
+    },
+    {
+      "step": "finalize",
+      "action": "declare_missing",
+      "detail": "funding 声明为原文未报告"
+    },
+    {
+      "step": "finalize",
+      "action": "resolve_anchors",
+      "detail": "24 处锚点解析为 17 条证据，引文由程序复制"
+    },
+    {
+      "step": "finalize",
+      "action": "decide_status",
+      "detail": "状态定为成功：合同字段全部填写或已声明缺失；锚点全部解析，数值与所引证据一致；1 个字段原文未提供依据，已如实声明"
+    }
+  ],
+  "artifacts": [
+    {
+      "file": "result.json",
+      "purpose": "本案例的结构化结果"
+    },
+    {
+      "file": "notes.md",
+      "purpose": "可读笔记：卡片、按章节的笔记、知识点、缺口与证据表",
+      "bytes": 5671
+    },
+    {
+      "file": "notes.json",
+      "purpose": "结构化笔记包与证据表，供程序复用",
+      "bytes": 12694
+    },
+    {
+      "file": "evidence.tsv",
+      "purpose": "证据表：每条锚点的位置与原文引文，可用表格软件筛选",
+      "bytes": 2714
+    },
+    {
+      "file": "knowledge_points.tsv",
+      "purpose": "知识点清单，可检索、可与其他论文合并比较",
+      "bytes": 365
+    },
+    {
+      "file": "verification_report.json",
+      "purpose": "逐项校验结果，含未通过项的路径与修正提示",
+      "bytes": 1804
+    },
+    {
+      "file": "source_blocks.txt",
+      "purpose": "论文分块阅读稿：块号、页码、句号与原文，供按锚点独立复核",
+      "bytes": 2656
+    }
+  ],
+  "skill_report": {
+    "skill": "paper-structured-notes",
+    "product": "AnchorNote 1.0.0",
+    "anchor_format": "[E编号 页码 §章节 ¶段落 s句号]；E 编号对应 evidence 表，quote 为原文逐字引文",
+    "evidence_field": "evidence",
+    "paths": {
+      "input": "/input",
+      "work": "/app/work",
+      "an": "/app/work/an",
+      "output": "/app/output"
+    },
+    "environment": {
+      "python": "3.x",
+      "platform": "linux",
+      "extractors_used": [
+        "markdown reader (standard library)"
+      ]
+    },
+    "reading": {
+      "readable_blocks": 17,
+      "shown_blocks": 17,
+      "share": 1.0,
+      "cited_not_shown": []
+    },
+    "timing": {
+      "generated_at": "2026-11-30T00:00:00+0800",
+      "commands": {
+        "prepare": 1,
+        "show": 1,
+        "check": 1,
+        "finalize": 1
+      },
+      "script_seconds": 0.5
+    }
+  }
+}

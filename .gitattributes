@@ -1,0 +1,2 @@
+# Every file is text and keeps LF line endings on every system: the Skill is checked for them.
+* text=auto eol=lf

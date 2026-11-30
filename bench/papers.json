@@ -1,0 +1,35 @@
+{
+  "note": "The papers of the bench cases are not stored in this repository. bench/fetch_papers.py downloads them from arXiv and checks the SHA-256 given here.",
+  "papers": [
+    {
+      "case": "mace",
+      "arxiv": "2206.07697v2",
+      "title": "MACE: Higher Order Equivariant Message Passing Neural Networks for Fast and Accurate Force Fields",
+      "language": "en",
+      "pages": 18,
+      "path": "cases/mace/input/materials/mace.pdf",
+      "sha256": "3c4497aa9e90758797f6a846e700843c30496f193d2290cb4d54bc774a83a438",
+      "why": "English, single column with a long appendix; the case label names another field and two contract fields are not answered by the paper"
+    },
+    {
+      "case": "zh-novelty",
+      "arxiv": "2512.18979v1",
+      "title": "基于知识“非常规重组”的学术论文新颖性测度指标研究",
+      "language": "zh",
+      "pages": 12,
+      "path": "cases/zh-novelty/input/materials/paper.pdf",
+      "sha256": "e47d7783724baea1d77605f0c7ad648685c803e14b5ed77a264e2bd376e43023",
+      "why": "Chinese journal template with bookmarks on its title lines, tables, appendices that number figures and tables from 1 again; the contract is a mapping of field names to descriptions"
+    },
+    {
+      "case": "zh-review",
+      "arxiv": "2512.24678v1",
+      "title": "全光譜吸收材料：分子設計與光伏應用挑戰",
+      "language": "zh-Hant",
+      "pages": 37,
+      "path": "cases/zh-review/input/materials/review.pdf",
+      "sha256": "1c9db51d0f69277628388581c374fd47aa0ff89e1cc2f7b5ef53c563f0d49b68",
+      "why": "Traditional Chinese review set in one typeface, sections numbered 一 二 三 with 1. 2. inside, a text layer without most of its punctuation, a printed mail on page 1; the contract is a JSON schema"
+    }
+  ]
+}
