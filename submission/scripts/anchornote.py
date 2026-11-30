@@ -334,7 +334,8 @@ def cmd_prepare(args):
     kind = index.get("paper_kind") or {}
     if kind.get("kind") == "review":
         # a review has no data or experiments of its own: what the card fields mean there
-        out.add(u"PAPER KIND: 综述（依据：%s）。综述没有自己的数据和实验，卡片各字段这样填：" % u"；".join(kind["signals"]))
+        out.add(u"PAPER KIND: 看起来是综述（依据：%s）。读完自己判断：不是综述就忽略这几行；"
+                u"是综述，它没有自己的数据和实验，卡片各字段这样填：" % u"；".join(kind["signals"]))
         out.add(u"  research_question=综述要回答的问题和覆盖范围；data_materials=综述了哪些体系、文献和年代，"
                 u"检索与筛选方式（原文没写就在 missing 声明 not_reported，不算局限）；")
         out.add(u"  methods=综述怎么组织（分类的轴）；key_conditions=各类方法成立或适用的条件；"

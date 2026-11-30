@@ -496,6 +496,42 @@ def test_english_review_is_recognised_by_its_abstract(make_case):
     assert case.index()["paper_kind"]["kind"] == "review"
 
 
+def test_questionnaire_survey_is_not_taken_for_a_review(make_case):
+    """'Survey' also names a study by questionnaire: with a short reference list it is no sign of a review."""
+    paper = ("# A survey of nurses' attitudes toward electronic health records\n\n## Abstract\n\n"
+             "In this survey of 1,200 nurses we measured attitudes toward electronic records in 14 hospitals.\n\n"
+             "## 1 Methods\n\nA questionnaire with 32 items was sent to 1,200 nurses.\n\n"
+             "## 2 Results\n\nThe response rate was 61.5%.\n\n## References\n\n"
+             + "\n\n".join("[%d] Author %d. A study. Journal, 2020." % (i, i) for i in range(1, 25)) + "\n")
+    case = make_case(paper=paper)
+    code, out = case.run("prepare")
+    assert case.index()["paper_kind"]["kind"] == "research" and "PAPER KIND" not in out
+
+
+def test_theory_paper_with_a_long_reference_list_is_not_taken_for_a_review(make_case):
+    """No section called methods or results and 120 references, but the abstract claims a result of its own."""
+    paper = ("# Lower bounds for attention\n\n## Abstract\n\nWe prove that one layer of attention cannot "
+             "compute parity over 3 symbols.\n\n## 1 Introduction\n\nAttention is widely used.\n\n"
+             "## 2 Preliminaries\n\nWe fix notation.\n\n## 3 Main theorem\n\nThe bound holds for every width.\n\n"
+             "## References\n\n" + "\n\n".join("[%d] Author %d. A paper. Venue, 2021." % (i, i) for i in range(1, 121)) + "\n")
+    case = make_case(paper=paper)
+    case.run("prepare")
+    index = case.index()
+    assert sum(1 for b in index["blocks"] if b["type"] == "reference") == 120
+    assert index["paper_kind"]["kind"] == "research"
+
+
+def test_review_known_only_by_its_shape_is_worded_as_a_guess(make_case):
+    paper = (u"# 全光谱吸收材料的分子工程\n\n## 摘要\n\n全光谱吸收材料被视为提升太阳能利用率的关键策略。\n\n"
+             u"## 一 全光谱吸收简介\n\n吸收范围决定了光电流的上限。\n\n## 二 分子工程\n\n能隙调控是主要手段。\n\n"
+             u"## 参考文献\n\n" + u"\n\n".join(u"[%d] Author %d. A paper. Journal, 2022." % (i, i) for i in range(1, 121)) + u"\n")
+    case = make_case(paper=paper)
+    code, out = case.run("prepare")
+    assert case.index()["paper_kind"]["kind"] == "review"
+    line = [l for l in out.splitlines() if l.startswith("PAPER KIND")][0]
+    assert u"看起来是综述" in line and u"不是综述就忽略" in line
+
+
 # ----------------------------------------------------------------------------- formulas and headings as evidence
 
 def formula_page():

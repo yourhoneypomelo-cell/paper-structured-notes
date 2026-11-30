@@ -109,8 +109,8 @@ line numbers or watermarks.
 ## Changes
 
 All in version 1.1.0, each with a test in `tests/test_review_fixes.py`; decisions D25 to D28.
-On version 1.0.0 (commit c016083), 24 of those 28 tests fail, and the 4 that pass are the ones that hold
-behaviour that must not move; 7 of the 14 tests of `tests/test_page_truth.py` fail there. On 1.1.0 all 355
+On version 1.0.0 (commit c016083), 27 of those 31 tests fail, and the 4 that pass are the ones that hold
+behaviour that must not move; 7 of the 14 tests of `tests/test_page_truth.py` fail there. On 1.1.0 all 358
 tests of the suite pass.
 
 | Change | From finding |
@@ -131,4 +131,4 @@ tests of the suite pass.
 | Frontmatter name `weekly-skill` | 11 |
 | prepare says when a paper has formula blocks; check warns for an anchor on a formula block or on a heading | 12 |
 | Every block keeps its rectangles on the page; evidence rows carry them as `bbox` | Needed for the overlay |
-| A review is told from a research article and gets the meaning of the card fields for a review | Survey, `docs/reports/oss-survey.md` |
+| A paper that looks like a review (title, abstract, or a long reference list without methods, results or a claimed result) gets the meaning of the card fields for a review, worded as a guess the model may overrule | Survey, `docs/reports/oss-survey.md` |

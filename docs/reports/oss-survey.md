@@ -151,7 +151,7 @@ Depth: read = files opened and cited below; skimmed = headings and descriptions;
 
 ## What the iteration changed
 
-Each change has a test that fails on the scripts as they were before: 24 of the 28 tests of
+Each change has a test that fails on the scripts as they were before: 27 of the 31 tests of
 `tests/test_review_fixes.py` fail on them, and the 4 that pass are the ones that hold behaviour that
 must not move (measured by running the test file against version 1.0.0, commit c016083 of the public repository).
 

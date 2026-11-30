@@ -53,7 +53,7 @@ python submission/scripts/anchornote.py prepare \
 
 | 命令 | 结果 |
 | --- | --- |
-| `python -m pytest tests -q` | 355 项通过（其中 14 项需要 `python bench/fetch_papers.py` 下载的三篇论文，没有就跳过） |
+| `python -m pytest tests -q` | 358 项通过（其中 14 项需要 `python bench/fetch_papers.py` 下载的三篇论文，没有就跳过） |
 | `python tools/corpus_check.py --expectations DeepPaperNote/evals/expectations --papers DIR --fetch` | DeepPaperNote 语料中的 21 篇 arXiv 论文：图表编号 338 个找到 338 个，题注首尾 42 条全对，标题对 19 篇。1.0.0 是 335、37、19。只用 `pdftotext` 是 337、40、18；只用 pypdf 是 336、题注结尾 21、15 |
 | `python tools/check_survey.py` | 调研的 27 处源码引用都能在所引的行里找到 |
 | `python submission/scripts/an_faults.py` | 在自带示例上注入 17 类错误，全部检出；其中 13 类是报错级，都使状态不为“成功”。另演示 2 类程序看不出的错误（结论范围被夸大、小整数计数写错） |
@@ -62,7 +62,8 @@ python submission/scripts/anchornote.py prepare \
 版面和章节的规则是对照十篇真实论文写的：六篇英文（单栏、双栏、一篇 68 页的长综述），
 四篇中文（期刊模板、LaTeX 双栏、含大量公式的物理论文、繁体综述）。这些论文不在仓库里；
 `tests/` 用程序生成的 PDF 或按真实页面坐标写出的行来复现它们的版面，所以除 `test_page_truth.py` 外不依赖下载的文件。
-1.1.0 的每项改动都有一条在 1.0.0（提交 c016083）上不通过的测试：`tests/test_review_fixes.py` 的 28 项里有 24 项。
+1.1.0 的每项改动都有一条在 1.0.0（提交 c016083）上不通过的测试：`tests/test_review_fixes.py` 的 31 项里有 27 项，
+另外 4 项守住不该变的行为。
 
 没有做到的，直说：
 

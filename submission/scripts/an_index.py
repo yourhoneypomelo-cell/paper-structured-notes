@@ -2112,12 +2112,20 @@ def build_index(docs):
 
 _REVIEW_TITLE = re.compile(
     u"综述|綜述|述评|述評|评述|評述|研究进展|研究進展|进展与|進展與|回顾与展望|回顧與展望|"
-    u"\\b(?:a |an )?(?:review|survey|overview|perspective|tutorial|roadmap)\\b|state[- ]of[- ]the[- ]art|"
-    u"\\brecent (?:advances|progress|developments)\\b|\\b(?:advances|progress) (?:in|on|of)\\b", re.I)
+    u"\\breview\\b|\\boverview\\b|\\btutorial\\b|\\broadmap\\b|state[- ]of[- ]the[- ]art|"
+    u"\\brecent (?:advances|progress|developments)\\b|^(?:advances|progress) in\\b", re.I)
 _REVIEW_ABSTRACT = re.compile(
     u"本文综述|本文綜述|本综述|本綜述|综述了|綜述了|本文回顾|本文回顧|系统梳理|系統梳理|进行了综述|進行了綜述|"
-    u"\\b(?:this|the present|our) (?:review|survey|overview|perspective|tutorial)\\b|"
-    u"\\bwe (?:review|survey|summari[sz]e recent)\\b|\\bin this (?:review|survey|perspective)\\b", re.I)
+    u"\\b(?:this|the present|our) (?:review|overview|tutorial)\\b|\\bin this review\\b|\\bwe review\\b|"
+    u"\\bthis (?:article|paper|work) reviews\\b|\\bliterature review\\b", re.I)
+# 'survey' and 'perspective' also name a questionnaire study and a point of view: they count only in a
+# paper with a long reference list
+_REVIEW_WEAK = re.compile(u"\\bsurvey\\b|\\bperspective\\b", re.I)
+# what the abstract of a paper with results of its own says
+_OWN_RESULT = re.compile(
+    u"\\bwe (?:propose|present|introduce|develop|show|prove|demonstrate|report|find|found|design|build)\\b|"
+    u"\\bour (?:method|model|approach|results|experiments)\\b|本文提出|本研究提出|我们提出|我們提出|提出了一种|提出一种|"
+    u"提出一種|实验结果表明|實驗結果表明|结果表明|結果表明", re.I)
 # titles of the sections in which a paper reports its own work, compared with the whole heading
 # ('三 全光譜吸收材料的分子工程' names a topic of a review; '2 Materials and methods' does not)
 _OWN_WORK = re.compile(
@@ -2132,29 +2140,30 @@ def paper_kind(index):
     """('review', [signals]) when the first document reads as a review article, else ('research', []).
 
     A review has no data and experiments of its own, so the fields of a paper card mean something
-    else there. The title and the abstract say it most of the time; a long reference list without
-    any section on methods or results says it too.
+    else there. It is a guess from three kinds of sign, and prepare words it as one: the title, the
+    abstract, and a long reference list in a paper without a section on methods or results whose
+    abstract claims no result of its own.
     """
     if not index["documents"]:
         return "research", []
     doc = index["documents"][0]
     blocks = [b for b in index["blocks"] if b["doc"] == doc["doc"]]
     signals = []
+    references = sum(1 for b in blocks if b["type"] == "reference")
     title = doc.get("title") or " ".join(b["text"] for b in blocks if b["type"] == "title")
-    found = _REVIEW_TITLE.search(title or "")
-    if found:
-        signals.append(u"标题含“%s”" % found.group(0).strip())
     in_abstract = set(s["id"] for s in index["sections"] if s["kind"] == "abstract")
     abstract = " ".join(b["text"] for b in blocks if b["type"] == "abstract"
                         or (b["sec"] in in_abstract and b["type"] == "para"))[:3000]
-    found = _REVIEW_ABSTRACT.search(abstract)
+    found = _REVIEW_TITLE.search(title or "") or (references >= 80 and _REVIEW_WEAK.search(title or ""))
+    if found:
+        signals.append(u"标题含“%s”" % found.group(0).strip())
+    found = _REVIEW_ABSTRACT.search(abstract) or (references >= 80 and _REVIEW_WEAK.search(abstract))
     if found:
         signals.append(u"摘要含“%s”" % found.group(0).strip())
-    references = sum(1 for b in blocks if b["type"] == "reference")
     own = [s for s in index["sections"] if s["doc"] == doc["doc"] and s["kind"] == "body" and s["level"] <= 1
            and _OWN_WORK.match(heading_core(s["title"]))]
-    if references >= 100 and not own:
-        signals.append(u"参考文献 %d 条且没有方法或结果章节" % references)
+    if references >= 100 and not own and not _OWN_RESULT.search(abstract):
+        signals.append(u"参考文献 %d 条，没有方法或结果章节，摘要也没有声称自己的结果" % references)
     return ("review", signals) if signals else ("research", [])
 
 
