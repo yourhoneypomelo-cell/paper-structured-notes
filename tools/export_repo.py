@@ -3,7 +3,8 @@
 """Write the public repository of the Skill into a folder.
 
 What goes in: the Skill as submitted (submission/), the tests, the tools, the bench scripts and cases
-without their papers, the record of the trial runs, and the root files kept under public/.
+without their papers, the record of the trial runs, the review against page images, the survey of
+open-source projects with its data file, and the root files kept under public/.
 What stays out: the workspace state, chats, scratch files, downloaded papers and run folders.
 
 A file is refused, and nothing is written, when it holds the name of this machine's user, the path of
@@ -32,7 +33,10 @@ TREES = [
     ("bench", "bench", (".py", ".md", ".json")),
     ("public", "", ("",)),   # the root files of the repository: every file under public/
 ]
-FILES = [("pytest.ini", "pytest.ini"), ("docs/reports/blind-runs.md", "docs/reports/blind-runs.md")]
+FILES = [("pytest.ini", "pytest.ini"), ("docs/reports/blind-runs.md", "docs/reports/blind-runs.md"),
+         ("docs/reports/multimodal-review.md", "docs/reports/multimodal-review.md"),
+         ("docs/reports/oss-survey.md", "docs/reports/oss-survey.md"),
+         ("docs/reports/oss-survey.json", "docs/reports/oss-survey.json")]
 SKIP_DIRS = set(["__pycache__", ".pytest_cache", "materials", "runs"])
 KEY_LIKE = re.compile(r"cpk_[A-Za-z0-9_\-]{16,}|sk-[A-Za-z0-9]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}"
                       r"|-----BEGIN [A-Z ]*PRIVATE KEY-----|Bearer [A-Za-z0-9_\-\.]{24,}")

@@ -331,6 +331,20 @@ def cmd_prepare(args):
     out.add("")
     out.add("===== OUTLINE (论文自身的章节；引用块号 B###) =====")
     out.add(clip(outline_text(index), 5200))
+    kind = index.get("paper_kind") or {}
+    if kind.get("kind") == "review":
+        # a review has no data or experiments of its own: what the card fields mean there
+        out.add(u"PAPER KIND: 综述（依据：%s）。综述没有自己的数据和实验，卡片各字段这样填：" % u"；".join(kind["signals"]))
+        out.add(u"  research_question=综述要回答的问题和覆盖范围；data_materials=综述了哪些体系、文献和年代，"
+                u"检索与筛选方式（原文没写就在 missing 声明 not_reported，不算局限）；")
+        out.add(u"  methods=综述怎么组织（分类的轴）；key_conditions=各类方法成立或适用的条件；"
+                u"main_findings=各方向的共识、分歧和代表性数值；conclusions=作者的总判断与展望；")
+        out.add(u"  limitations=这篇综述自身的局限和它指出的空白；preconditions=这些判断依赖的前提。"
+                u"不要把“没有做实验”写成局限：综述本来就不做实验。")
+    equations = sum(1 for b in index["blocks"] if b["type"] == "equation")
+    if equations:
+        out.add(u"FORMULAS: 本文有 %d 个公式块。公式的文字层常丢失分式、根号、上下标的结构（三次根号下的分式会读成一串"
+                u"符号）：笔记里写公式算什么、编号和位置，以解释它的正文句为证据，不要照 equation 块重写公式。" % equations)
 
     if index["blocks"]:
         out.add("")

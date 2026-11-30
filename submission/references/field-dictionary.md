@@ -128,7 +128,7 @@
 | `verification` | 对象 | `checks` 逐项校验结果，`machine_checked` 机器判定的项，`needs_human` 需人工确认的项 | 机器 |
 | `change_records` | 数组 | 处理记录：提取、去页眉页脚、双栏重排、OCR、校验轮次、锚点扩展、缺失声明、状态判定 | 机器 |
 | `notes` | 对象 | 笔记包；仅当合同字段没有用指令引用它时出现 | 见上 |
-| `evidence` | 数组 | 证据表，字段见 `anchor-format.md`。全文只写一份：合同有字段装了它（`evidence`，或要“原文位置”的 `sources`）时就在那个字段里，这里不再重复；`skill_report.evidence_field` 写明它在哪个键下 | 机器 |
+| `evidence` | 数组 | 证据表，字段见 `anchor-format.md`；PDF 的条目带 `bbox`（块在页面上的矩形，`[页码, x0, y0, x1, y1]`，原点左上）。全文只写一份：合同有字段装了它（`evidence`，或要“原文位置”的 `sources`）时就在那个字段里，这里不再重复；`skill_report.evidence_field` 写明它在哪个键下 | 机器 |
 | `artifacts` | 数组 | 输出文件清单 | 机器 |
 | `skill_report` | 对象 | Skill 名称与版本、锚点格式说明、路径、所用提取器、阅读覆盖、用时 | 机器 |
 

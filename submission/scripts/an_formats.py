@@ -82,7 +82,9 @@ CN_CHAPTER_HEADING = re.compile(u"^第\\s*([一二三四五六七八九十\\d]{1
 APPENDIX_HEADING = re.compile(u"^(Appendix|APPENDIX|附录|附錄)\\s*([A-Z\\d]{0,2})[.:：]?\\s*(.{0,80})$")
 CAPTION = re.compile(
     u"^(Supplementary\\s+)?(Fig(?:ure|\\.)?|Table|Tab\\.|Scheme|Chart|Algorithm|Listing|图式|图|圖|表|附图|附圖|附表"
-    u"|算法)\\s*(S?\\d{1,3}[a-zA-Z]?|[一二三四五六七八九十]{1,3})\\s*([.:：|\\-—，,、]|\\s|$)", re.I)
+    u"|算法)\\s*(S?\\d{1,3}[a-zA-Z]?|[一二三四五六七八九十]{1,3})\\s*([.:：|\\-—，,、]|\\s|$|(?=[(（]))", re.I)
+# '(left)', '（a）', '(a, b) and': a panel mark between the number and the words that decide
+_PANEL = re.compile(u"^(?:[(（][^()（）]{1,24}[)）]\\s*(?:(?:and|&)\\s+|[,，、和与及]\\s*)?)+", re.I)
 _TERMINAL = u".。!！?？;；,，:：、"
 _ROMAN = {"I": 1, "V": 5, "X": 10}
 _CN_DIGITS = {u"一": 1, u"二": 2, u"三": 3, u"四": 4, u"五": 5, u"六": 6, u"七": 7, u"八": 8, u"九": 9}
@@ -159,8 +161,10 @@ def caption_label(text):
     if not match:
         return None
     # after a space or a comma the words decide: '图2，给出了结果' and 'Table 2, shows ...' are sentences
-    if match.group(4).strip() in ("", ",", u"，", u"、") and _NOT_CAPTION.match(stripped[match.end():].lstrip(u" ,，")):
-        return None
+    rest = stripped[match.end():].lstrip(u" ,，")
+    words = _PANEL.sub("", rest)
+    if match.group(4).strip() in ("", ",", u"，", u"、") and _NOT_CAPTION.match(words):
+        return None  # 'Fig. 13 (left) plots ...', '图3（a）给出了 ...': the verb shows a sentence
     if match.group(4).strip() in (",", u"、") and re.match(u"\\s*(?:\\d|[图圖表]|Fig|Table|and\\b|以及|和)",
                                                               stripped[match.end():], re.I):
         return None  # 'Figure 2, 3 and 5 ...', '图2、图3 ...': a list of figures inside a sentence

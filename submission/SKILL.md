@@ -1,5 +1,5 @@
 ---
-name: paper-structured-notes
+name: weekly-skill
 description: "读取科研案例（/input/case.json、task.md 与论文 PDF 等材料），生成与原文章节对齐、带页码段落锚点的文献总结与结构化笔记，并写出含全部 output_contract 字段的 /app/output/result.json。凡任务涉及论文总结、结构化笔记、阅读笔记、论文卡片、知识点提取、证据回链或要求结论回到原文定位，先加载本 Skill 再动手。自带脚本负责 PDF 解析（双栏、扫描件 OCR、加密识别）、逐字引文、数值核对与状态判定。Use for paper summarization, structured reading notes, paper cards and source-anchored result.json."
 ---
 
@@ -140,13 +140,13 @@ description: "读取科研案例（/input/case.json、task.md 与论文 PDF 等�
 3. 引文逐字：证据表的 `quote` 由程序从原文复制，带页码、章节、段落、句号。
 4. 数值一致：笔记里的每个数值都能在它引用的证据里找到；在同块相邻句里找到时自动并入并记录。
    章节 `summary` 里的数值要能在该章节的原文里找到。
-5. 方向一致：笔记写“升”而证据句写“降”（或相反）时提示复核。
+5. 方向一致：笔记写“升”而证据句写“降”时提示复核。
    合同字段有篇幅上限时，去掉锚点后的字数不得超限。
 6. 章节对齐：章节笔记的顺序与论文一致，主要章节没有遗漏，要点引用的是本节的块。
 7. 关键笔记带锚点：卡片字段、章节要点、知识点陈述都有锚点。
 8. 知识点不重复：同名或同别名的条目会被指出。
 9. 缺失声明：声明“未报告”的检索词若在原文有命中，会提示复核。
-10. 阅读覆盖：记录展示给你的块占比，以及被引用却没展示过的块。
+10. 阅读覆盖：被引用却没展示过的块会被指出。
 
 状态由校验决定，不由你声明：`success` 成功、`partial` 部分完成、`cannot_determine` 无法判断、
 `refused` 拒答、`failed` 运行失败。`parse` 说明论文是否可读，`contract` 说明任务是否答完，两者分开。
@@ -169,9 +169,9 @@ description: "读取科研案例（/input/case.json、task.md 与论文 PDF 等�
 | `number_not_in_evidence` | 提示里给出了数值所在的块：改引那一块，或更正数值 |
 | `number_not_in_source` | 原文没有这个数：核对后更正，或写明“推算” |
 | `summary_number_unsupported` | 章节摘要里的数值不在该章节原文中：改成带锚点的 `points`，或删去该数值 |
-| `contract_length` | 字段超过合同给的篇幅：压缩内容，保留锚点 |
-| `contract_length_with_anchors`（警告） | 内容没超，连同短锚点超了：有时间就再压短几个字 |
+| `contract_length` | 字段超过合同给的篇幅：压缩内容，保留锚点；`…_with_anchors` 只是警告 |
 | `anchor_unknown_block`、`anchor_sentence_range` | 用 `find` 或 `show --blocks B030-B040` 确认块号和句号 |
+| `anchor_equation`、`anchor_heading`（警告） | 公式块的文字会丢结构，标题不是证据：改引正文句 |
 | `contract_field_empty` | 填写并加锚点；原文确实没有，就在 `missing` 里声明 |
 | `section_order`、`section_missing`、`section_unknown` | 按 prepare 打印的目录调整 `sec` 的取值、顺序，补上漏掉的章节 |
 | `directive_map` | 字段映射右边的键名写错了，按提示里列出的可读键改 |

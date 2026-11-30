@@ -7,7 +7,9 @@ place where a note can be traced back to the source. Standard library only.
 """
 from __future__ import annotations
 
+import difflib
 import re
+from collections import OrderedDict
 
 from an_common import cjk_ratio, est_tokens, norm_ws
 from an_formats import (BACK_HEADINGS, KNOWN_HEADINGS, REFERENCE_HEADINGS, NumberSequence, caption_label,
@@ -26,6 +28,13 @@ _MATH = re.compile(u"[=≈≤≥∑∫∏√∝→±×÷∂∇∞∈∀∃⊂⊆
 _EQ_END = re.compile(u"[（(]\\s*([A-Z]?\\d{1,3}[a-z]?)\\s*[）)]\\s*[.,，。]?$")
 _BULLET = re.compile(u"^(?:[•·▪■◦●○\\-–*]|\\(?\\d{1,2}[.)]|\\([a-z]\\)|[a-z]\\))\\s+\\S")
 _REF_ENTRY = re.compile(u"^[\\[［]\\d{1,3}[\\]］]\\s*\\S")
+_LETTERED = re.compile(u"^[(（][a-z][)）]\\s*\\S")
+_KEYWORDS_START = re.compile(u"^(?:key\\s?words?|index terms|关键词|關鍵詞|关键字)\\s*[:：]?\\s*\\S", re.I)
+_FRONT_NOTE = re.compile(
+    u"^[*†‡§¶\\d\\s]{0,3}(?:收稿日期|修回日期|录用日期|接受日期|基金项目|资助项目|作者简介|通信作者|通讯作者|通訊作者|"
+    u"Received\\b|Manuscript received|Corresponding author|Correspondence\\b|E-?mail\\s*:|Foundation item|"
+    u"Supported by|Funding\\s*:|Copyright\\b|©|Permission to make digital|This work is licensed)", re.I)
+_WORD_END = re.compile(u"[A-Za-z]{3,}[.!?。]$")
 _ABSTRACT_START = re.compile(u"^(abstract|summary|(?:[内內]容)?摘\\s*要|提\\s*要)\\s*[:：.—–-]*\\s*", re.I)
 
 # Abbreviations after which a period does not end the sentence. Units and words that often end a
@@ -180,6 +189,34 @@ def _mark_furniture(pages):
             if key in repeated or _PAGE_NUMBER.match(line["text"]):
                 line["furn"] = True
                 removed[key] = removed.get(key, 0) + 1
+    # Pages read by OCR: no positions, and the same running header is read a little differently on
+    # every page ('2 情报学报 第xx卷', '4 情 报学 报第 XX 卷'). The first and last lines of a page that
+    # read alike, letters only, on about a third of the pages are furniture; left in, a header
+    # that starts with the page number reads like a numbered heading.
+    scanned = [p for p in pages if p.get("ocr") and p["lines"] and all(l["y0"] is None for l in p["lines"])]
+    if len(scanned) >= 2:
+        groups = []
+        for page in scanned:
+            for line in page["lines"][:2] + page["lines"][-2:]:
+                if _PAGE_NUMBER.match(line["text"]):
+                    line["furn"] = True
+                    continue
+                key = re.sub(u"[\\W\\d_]+", "", line["text"].lower())
+                if not 3 <= len(key) < 60:
+                    continue
+                for group in groups:
+                    if key == group["key"] or difflib.SequenceMatcher(None, key, group["key"]).ratio() >= 0.72:
+                        group["pages"].add(page["page"])
+                        group["lines"].append(line)
+                        break
+                else:
+                    groups.append({"key": key, "pages": set([page["page"]]), "lines": [line]})
+        need = max(2, int(0.3 * len(scanned) + 0.5))
+        for group in groups:
+            if len(group["pages"]) >= need:
+                for line in group["lines"]:
+                    line["furn"] = True
+                removed[group["key"]] = len(group["lines"])
     if not any(page.get("height") for page in pages):
         # no geometry: drop lines that repeat on most pages and bare page numbers at page edges
         seen = {}
@@ -273,6 +310,120 @@ def _row_order(lines):
     for row in rows:
         ordered += sorted(row, key=lambda l: l["x0"])
     return ordered
+
+
+def _side_stats(rows, edge):
+    """How the pieces on one side of a gutter read: rows, mean length, one piece per row, a caption."""
+    held = [row for row in rows if row]
+    if not held:
+        return {"rows": 0, "mean": 0.0, "single": 0.0, "caption": False, "aligned": 0.0}
+    chars = sum(len(l["text"]) for row in held for l in row)
+    em = held[0][0]["size"] or 10.0
+    single = sum(1 for row in held if len(row) == 1 or all(
+        b["x0"] - a["x1"] < 1.0 * em for a, b in zip(row, row[1:])))
+    left = min(l["x0"] for row in held for l in row)
+    aligned = sum(1 for row in held if min(l["x0"] for l in row) <= left + 3.0 * em)
+    return {"rows": len(held), "mean": chars / float(len(held)), "single": single / float(len(held)),
+            "caption": any(caption_label(row[0]["text"]) for row in held),
+            "aligned": aligned / float(len(held))}
+
+
+def _side_bands(lines):
+    """Stretches of a one-column page where two things stand side by side: [(lines of the band, x)].
+
+    Text that wraps around a figure, a figure with its caption set beside it, two algorithms or two
+    author blocks next to each other: read row by row, the two sides run into each other. A band is
+    a run of rows with one gutter that no piece crosses, where one side is running text and a
+    caption stands in the band, or where both sides are running text. The rows of a table are not
+    a band: its cells are short, and no caption stands inside it.
+    """
+    rows = []
+    for line in sorted(lines, key=lambda l: (l["y0"], l["x0"])):
+        if rows and _v_overlap(rows[-1][0], line) >= 0.5:
+            rows[-1].append(line)
+        else:
+            rows.append([line])
+    if len(rows) < 4:
+        return []
+    rows = [sorted(row, key=lambda l: l["x0"]) for row in rows]
+    low = min(l["x0"] for l in lines)
+    high = max(l["x1"] for l in lines)
+    width = high - low
+    if width <= 0:
+        return []
+
+    def fits(row, g0, g1):
+        """The gutter narrowed by this row, or None when a piece of the row crosses it."""
+        centre = (g0 + g1) / 2.0
+        for piece in row:
+            if piece["x0"] < centre < piece["x1"]:
+                return None
+            if piece["x1"] <= centre:
+                g0 = max(g0, piece["x1"])
+            else:
+                g1 = min(g1, piece["x0"])
+        em = row[0]["size"] or 10.0
+        return (g0, g1) if g1 - g0 >= 0.5 * em else None
+
+    bands = []
+    taken = 0  # rows before this one belong to a band already
+    i = 0
+    while i < len(rows):
+        row = rows[i]
+        em = row[0]["size"] or 10.0
+        seeds = [(a["x1"], b["x0"]) for a, b in zip(row, row[1:]) if b["x0"] - a["x1"] >= 1.0 * em]
+        found = None
+        for g0, g1 in sorted(seeds, key=lambda g: g[0] - g[1]):
+            first, last, gutter = i, i, (g0, g1)
+            two_sided = [i]
+            j = i + 1
+            while j < len(rows) and j - two_sided[-1] <= 6:
+                narrowed = fits(rows[j], gutter[0], gutter[1])
+                if narrowed is None:
+                    break
+                gutter = narrowed
+                centre = (gutter[0] + gutter[1]) / 2.0
+                if any(l["x0"] >= centre for l in rows[j]):
+                    two_sided.append(j)
+                j += 1
+            last = two_sided[-1]
+            j = i - 1
+            reach = i
+            while j >= taken and reach - j <= 6:
+                narrowed = fits(rows[j], gutter[0], gutter[1])
+                if narrowed is None:
+                    break
+                gutter = narrowed
+                centre = (gutter[0] + gutter[1]) / 2.0
+                if any(l["x0"] >= centre for l in rows[j]):
+                    reach = j
+                j -= 1
+            first = reach
+            centre = (gutter[0] + gutter[1]) / 2.0
+            if last - first + 1 < 3 or gutter[0] - low < 0.2 * width or high - gutter[1] < 0.15 * width:
+                continue
+            span = rows[first:last + 1]
+            left = _side_stats([[l for l in r if l["x1"] <= centre] for r in span], centre)
+            right = _side_stats([[l for l in r if l["x0"] >= centre] for r in span], centre)
+            texty = lambda s, rows_min: (s["rows"] >= rows_min and s["mean"] >= 22 and s["single"] >= 0.8)
+            captions = left["caption"] or right["caption"]
+            beside_float = captions and ((texty(left, 4) and right["rows"] >= 2)
+                                         or (texty(right, 4) and left["rows"] >= 2))
+            both_text = (texty(left, 4) and texty(right, 4) and left["aligned"] >= 0.7
+                         and right["aligned"] >= 0.7) or (
+                left["caption"] and right["caption"] and left["rows"] >= 2 and right["rows"] >= 2
+                and left["mean"] >= 18 and right["mean"] >= 18)
+            if beside_float or both_text:
+                found = (first, last, centre)
+                break
+        if found:
+            first, last, centre = found
+            bands.append(([l for r in rows[first:last + 1] for l in r], centre))
+            taken = last + 1
+            i = last + 1
+        else:
+            i += 1
+    return bands
 
 
 def _mark_full_width_zone(lines):
@@ -411,7 +562,25 @@ def _order_lines(page, hint=None):
     if split is None:
         for line in lines:
             line["col"] = "S"
-        return _row_order(lines), False
+        bands = _side_bands(lines)
+        if not bands:
+            return _row_order(lines), False
+        # Above a band, its left side, its right side, below it: the text keeps its flow and what
+        # stands beside it (a figure with its caption, a second algorithm) follows as a whole.
+        page["side_bands"] = len(bands)
+        ordered = []
+        rest = sorted(lines, key=lambda l: (l["y0"], l["x0"]))
+        for number, (members, x) in enumerate(bands, 1):
+            ids = set(id(l) for l in members)
+            top = min(l["y0"] for l in members)
+            above = [l for l in rest if id(l) not in ids and l["y0"] < top]
+            rest = [l for l in rest if id(l) not in ids and l["y0"] >= top]
+            beside = [l for l in members if (l["x0"] + l["x1"]) / 2.0 >= x]
+            for line in beside:
+                line["col"] = "W%d" % number
+            ordered += _row_order(above) + _row_order([l for l in members if (l["x0"] + l["x1"]) / 2.0 < x])
+            ordered += _row_order(beside)
+        return ordered + _row_order(rest), False
     page["split"] = split
     lines = _cut_at_gutter(lines, split)
     usable = [l for l in lines]
@@ -513,6 +682,21 @@ def _visual_blocks(pages, body):
             if (full_line or front_label or heading_row.get(rows[number + 1][0])) \
                     and _heading_row(ordered[start:end], right):
                 heading_row[start] = True
+        # The piece that takes the most room speaks for its row: a row that ends in a few small
+        # capitals or a superscript is not set in smaller type, and 'gin (+33.1%) and' beside the
+        # rest of its sentence is not a formula.
+        row_size = {}
+        row_words = {}
+        for start, end in rows:
+            pieces = ordered[start:end]
+            if pieces[0]["y0"] is not None and len(pieces) > 1:
+                widest = max(pieces, key=lambda l: l["x1"] - l["x0"])
+                words = " ".join(l["text"] for l in sorted(pieces, key=lambda l: l["x0"]))
+            else:
+                widest, words = pieces[0], pieces[0]["text"]
+            for position in range(start, end):
+                row_size[position] = widest["size"]
+                row_words[position] = words
         for position, line in enumerate(ordered):
             geo = line["y0"] is not None
             start_new = current is None
@@ -527,7 +711,18 @@ def _visual_blocks(pages, body):
                 else:
                     gap = line["y0"] - prev["y1"]
                     same_row = _v_overlap(prev, line) >= 0.5
-                    size_change = bool(line["size"] and prev["size"] and abs(line["size"] - prev["size"]) > 0.9)
+                    # a break needs the piece and its row to agree: a row whose last piece is a few
+                    # small capitals is not set in smaller type. The row alone never asks for a break:
+                    # a tick label '4' that shares its row with the larger legend title 'Model' would
+                    # otherwise start a block '4 Model' that reads like a heading
+                    size_now, size_before = row_size[position], row_size[position - 1]
+                    size_change = bool(line["size"] and prev["size"] and abs(line["size"] - prev["size"]) > 0.9
+                                       and size_now and size_before and abs(size_now - size_before) > 0.9)
+                    words_now, words_before = row_words[position], row_words[position - 1]
+                    formula_edge = (_mathy(line["text"]) != _mathy(prev["text"])
+                                    and _mathy(words_now) != _mathy(words_before))
+                    # the block so far is a caption: its first sentence may be bold, its parts lettered
+                    in_caption = caption_label(current["lines"][0]["text"]) is not None
                     bold_change = line["bold"] != prev["bold"] and (
                         len(prev["text"]) < 90 and not _TERMINAL_END.search(prev["text"]) if prev["bold"]
                         else len(line["text"]) < 90)
@@ -552,22 +747,28 @@ def _visual_blocks(pages, body):
                         start_new = True
                     elif gap < -height:
                         start_new = True
-                    elif _mathy(line["text"]) != _mathy(prev["text"]) and max(len(line["text"]),
-                                                                           len(prev["text"])) > 45:
-                        # a display formula set right under or above a full line of prose is its own block
+                    elif formula_edge and max(len(line["text"]), len(prev["text"])) > 45 \
+                            and not (_mathy(words_now) and not prev_ended and indent < 0.6 * (body or 10.0)
+                                     and _WORD_END.search(words_now)):
+                        # a display formula set right under or above a full line of prose is its own block;
+                        # '... are encoded as an' / 'S × S × (B ∗ 5 + C) tensor.' is one sentence going on
                         start_new = True
                     elif gap > max(typical_gap * 1.9 + 1.5, 0.45 * height):
                         start_new = True
                     elif size_change and (len(line["text"]) < 100 or len(prev["text"]) < 100):
                         start_new = True
-                    elif bold_change:
+                    elif bold_change and not in_caption:
                         start_new = True
                     elif caption_label(line["text"]) and (prev_ended or gap > 0.25 * height
                                                           or len(prev["text"]) < 40):
                         # a caption starts after a finished line, a gap or loose figure text; a full
                         # unfinished line before it means 'Table 6.' merely continues a sentence
                         start_new = True
-                    elif _BULLET.match(line["text"]) and (prev_ended or indent < 3):
+                    elif _BULLET.match(line["text"]) and (prev_ended or indent < 3) \
+                            and not (in_caption and _LETTERED.match(line["text"])) \
+                            and not (not prev_ended and _LETTERED.match(line["text"])
+                                     and prev["x1"] >= right_edge.get(prev["col"], 1e9) - 1.5 * (prev["size"] or 10.0)):
+                        # ('(a) ...' right under 'Figure 2: ...' is a part of that caption)
                         start_new = True
                     elif _REF_ENTRY.match(line["text"]) and (
                             _SENT_END.search(prev["text"]) or _REF_ENTRY.match(current["lines"][0]["text"])):
@@ -577,6 +778,9 @@ def _visual_blocks(pages, body):
                     elif len(line["text"]) > 12 and _ABSTRACT_START.match(line["text"]) and (
                             prev_ended or prev["x1"] < right_edge.get(prev["col"], 1e9) - 3.0 * (prev["size"] or 10.0)):
                         # '摘要：...' or 'Abstract: ...' right under an affiliation line set in the same type
+                        start_new = True
+                    elif _KEYWORDS_START.match(line["text"]) and prev_ended:
+                        # 'Key words: ...' or '关键词 ...' right under the last line of the abstract
                         start_new = True
                     elif indent > max(5.0, 0.6 * (body or 10)) and indent < 60 \
                             and _SENT_END.search(prev["text"]) and len(current["lines"]) >= 1:
@@ -951,6 +1155,10 @@ def _classify_pdf_blocks(vblocks, body, first_page, toc_titles, geometry, bold_i
             size = max(l.get("smax") or l["size"] or 0 for l in vb["lines"])
             top = vb["lines"][0]["y0"]
             text = _block_text(vb["lines"])
+            if _section_kind(text) == "abstract" or heading_core(text) in _SURE_HEADINGS:
+                # the title stands before the abstract and the introduction: what follows them
+                # on the first page (the labels of a figure set in large type) is not a title
+                break
             if (vb["height"] and top < 0.55 * vb["height"] and size > title_size + 0.2 and 8 <= len(text) <= 300
                     and not _PAGE_NUMBER.match(text) and classify_heading_text(text) is None
                     and caption_label(text) is None):
@@ -983,6 +1191,11 @@ def _classify_pdf_blocks(vblocks, body, first_page, toc_titles, geometry, bold_i
                  "ocr": vb["ocr"], "col": vb["col"], "size": size, "line": None,
                  "front_zone": vb["page"] == first_page and not seen_real,
                  "styled": bool(bold or ratio >= 1.04 or not geometry)}
+        placed = [l for l in lines if l.get("x0") is not None and l.get("y0") is not None] if geometry else []
+        if placed:
+            # the rectangle of the block on its page, in the units of the page (origin top left)
+            entry["boxes"] = [[vb["page"], min(l["x0"] for l in placed), min(l["y0"] for l in placed),
+                               max(l["x1"] for l in placed), max(l["y1"] for l in placed)]]
         if geometry and len(lines) <= 80 and all(l.get("x0") is not None and l.get("y0") is not None for l in lines):
             # where each piece stands, kept for loose pieces that turn out to be the cells of one table
             entry["pieces"] = [{"x0": l["x0"], "x1": l["x1"], "y0": l["y0"], "y1": l["y1"], "text": l["text"]}
@@ -991,7 +1204,10 @@ def _classify_pdf_blocks(vblocks, body, first_page, toc_titles, geometry, bold_i
         if edge and lines[-1].get("x1") is not None and lines[0].get("x0") is not None:
             em = lines[-1]["size"] or body or 10.0
             # the last line reaches the right edge: the paragraph may go on in the next column or page
-            entry["open_end"] = lines[-1]["x1"] >= edge[1] - 1.2 * em
+            # (or the right edge of the block itself, for an abstract set narrower than the page: its
+            # last row is as long as its longest row)
+            entry["open_end"] = lines[-1]["x1"] >= edge[1] - 1.2 * em or (
+                nrows >= 3 and lines[-1]["x1"] >= max(l["x1"] for l in lines) - 0.5 * em)
             entry["indented"] = lines[0]["x0"] >= edge[0] + 1.2 * em
             # left edge of the first and of the last row: a list item hangs its later rows further in
             entry["x_first"] = min(l["x0"] for l in lines if _v_overlap(l, lines[0]) >= 0.5)
@@ -1002,6 +1218,9 @@ def _classify_pdf_blocks(vblocks, body, first_page, toc_titles, geometry, bold_i
         mark = lines[-1].get("tail_mark")
         bare = text[:-len(mark)].rstrip() if (mark and text.endswith(mark) and len(text) > len(mark) + 3) else text
         cand = classify_heading_text(bare) if len(text) <= 160 and nrows <= 3 else None
+        if cand and vb["ocr"] and cand[2] in ("numbered", "weak") and not _reads_like_words(bare):
+            # OCR of a chart gives lines such as '(6) SMR ERT' or '5 砺 = a rm': a number, then noise
+            cand = None
         lead = _LEAD_NUMBER.match(bare)
         toc_level = _toc_level(toc_key(bare), toc_titles, lead.group(1) if lead else None,
                                toc_numbers) if len(text) <= 160 else None
@@ -1103,8 +1322,16 @@ def _classify_pdf_blocks(vblocks, body, first_page, toc_titles, geometry, bold_i
             entry["style_only"] = True
         elif geometry and _looks_like_equation(lines) and len(text) <= 600:
             entry["type"] = "equation"
-            if _EQ_END.search(text):
-                entry["label"] = "Eq. (%s)" % _EQ_END.search(text).group(1)
+            number = _equation_number(lines, text)
+            if number:
+                entry["label"] = "Eq. (%s)" % number
+        elif geometry and not entry["front_zone"] and len(text) <= 500 and _equation_number(lines, text) \
+                and re.search(u"[=≈∑∫∏]", text) and len(re.findall(r"[A-Za-z]{4,}", text)) <= 4 \
+                and sum(1 for ch in text if u"\u4e00" <= ch <= u"\u9fff") <= 12:
+            # a display formula with its number: its indices are digits, which makes its pieces
+            # look like the cells of a table (MACE, Eq. 8)
+            entry["type"] = "equation"
+            entry["label"] = "Eq. (%s)" % _equation_number(lines, text)
         elif geometry and not entry["front_zone"] and _looks_like_table(vb, body):
             entry["type"] = "table"
             entry["text"] = _rows_text(lines)
@@ -1117,12 +1344,41 @@ def _classify_pdf_blocks(vblocks, body, first_page, toc_titles, geometry, bold_i
                 and lines[0]["y0"] > 0.72 * vb["height"] and 20 <= len(text) < 700 \
                 and re.match(u"^[\\d*†‡§¶a-z]\\s?\\S", text) and len(re.findall(r"[A-Za-z]{3,}", text)) >= 3:
             entry["type"] = "footnote"
+        elif geometry and vb["height"] and vb["page"] == first_page and lines[0]["y0"] > 0.6 * vb["height"] \
+                and _FRONT_NOTE.match(text) and len(text) < 1500:
+            # received and revised dates, funding, author details at the foot of the first page:
+            # a footnote of the title block, which the text above it runs past
+            entry["type"] = "footnote"
         elif _BULLET.match(text) and len(text) < 600:
             entry["type"] = "list"
         if entry["type"] == "heading":
             entry["text"] = bare
         raw.append(entry)
     return raw
+
+
+_EQ_PIECE = re.compile(u"^[（(]\\s*([A-Z]?\\d{1,3}[a-z]?)\\s*[）)]$")
+
+
+def _equation_number(lines, text):
+    """The number of a display formula: '(8)' at its end, or as a piece of its own at the right."""
+    found = _EQ_END.search(text)
+    if found:
+        return found.group(1)
+    for line in lines:
+        found = _EQ_PIECE.match(line["text"].strip())
+        if found:
+            return found.group(1)
+    return None
+
+
+def _reads_like_words(text):
+    """Whether the title part of a numbered line read by OCR is language: two Chinese characters in a
+    row or a word of four letters, and no sign that only a formula or a chart would hold."""
+    title = _LEAD_NUMBER.sub("", text, 1) if _LEAD_NUMBER.match(text) else re.sub(u"^[（(\\[]?[\\dA-Za-z一二三四五六七八九十]{1,3}[)）\\].、．]*\\s*", "", text)
+    if re.search(u"[=|<>~_\\\\]", title):
+        return False
+    return bool(re.search(u"[\u4e00-\u9fff]{2}|[A-Za-z]{4}", title))
 
 
 def _is_fragment(entry):
@@ -1155,6 +1411,18 @@ def _nearest_caption(raw, start, end, reach=4):
                 if "Table" in label:
                     return "Table"
     return None
+
+
+def _union_boxes(boxes):
+    """One rectangle per page around the given [page, x0, y0, x1, y1] rectangles."""
+    merged = OrderedDict()
+    for page, x0, y0, x1, y1 in boxes:
+        if page in merged:
+            old = merged[page]
+            merged[page] = [page, min(old[1], x0), min(old[2], y0), max(old[3], x1), max(old[4], y1)]
+        else:
+            merged[page] = [page, x0, y0, x1, y1]
+    return list(merged.values())
 
 
 def _postprocess_raw(raw):
@@ -1227,10 +1495,14 @@ def _postprocess_raw(raw):
             text = "\n".join(item["text"] for item in run)
             digits = sum(1 for ch in text if ch.isdigit())
             first = dict(run[0])
+            first["boxes"] = _union_boxes(box for item in run for box in (item.get("boxes") or []))
             pieces = [piece for item in run for piece in item["text"].split("\n")]
             math = sum(1 for piece in pieces if _mathy(piece))
             caption = _nearest_caption(raw, run_start[0], position)
             numbered = [m for m in (_EQ_END.search(piece) for piece in pieces) if m]
+            # the number of a formula is often a piece of its own at the right edge: '(11)'
+            numbered += [m for m in (_EQ_PIECE.match(cell["text"].strip())
+                                     for item in run for cell in (item.get("pieces") or [])) if m]
             formula = bool(numbered and digits < 0.2 * len(text) and re.search(u"[=≈×÷±−+/∑∫]", text))
             if formula and not any(item.get("label") for item in run):
                 run[-1]["label"] = "Eq. (%s)" % numbered[-1].group(1)
@@ -1277,6 +1549,36 @@ def _postprocess_raw(raw):
     return merged
 
 
+def _table_columns(text, rows):
+    """The number of cells that most of the given rows of a table have."""
+    counts = [row.count(" | ") + 1 for row in rows if row.strip()]
+    return max(set(counts), key=counts.count) if counts else 0
+
+
+def _join_split_tables(raw):
+    """Join a table that runs over a page break: the rows on the next page have no header of their own.
+
+    The second part is the first thing on its page, has no caption above it and as many columns as
+    the first part. A new table on the next page comes with its caption, so it is left alone. Read
+    as two blocks, the rows of the second part stand without the column names that give them meaning.
+    """
+    out = []
+    for entry in raw:
+        prev = out[-1] if out else None
+        if (entry["type"] == "table" and prev is not None and prev["type"] == "table"
+                and not entry.get("label") and entry["page"] == prev.get("page_end", prev["page"]) + 1):
+            first = prev["text"].split("\n")
+            second = entry["text"].split("\n")
+            columns = _table_columns(prev["text"], first[-4:])
+            if columns >= 2 and columns == _table_columns(entry["text"], second[:4]):
+                prev["text"] = prev["text"] + "\n" + entry["text"]
+                prev["page_end"] = entry.get("page_end", entry["page"])
+                prev["boxes"] = (prev.get("boxes") or []) + (entry.get("boxes") or [])
+                continue
+        out.append(entry)
+    return out
+
+
 _SKIPPABLE = ("caption", "table", "figtext", "footnote")
 _DANGLING = re.compile(r"\b(?:is|are|was|were|be|the|a|an|of|and|or|to|in|on|at|for|with|by|as|that|which|from|"
                        r"than|into|between|their|its|our|this|these|those|we|can|will|not)$", re.I)
@@ -1297,24 +1599,44 @@ def _merge_continuations(raw):
     pending = None
     gap = 0
     for entry in raw:
-        if entry["type"] == "para" and pending is not None:
+        # '(k) of A ...' typed as a list item because of its first three characters
+        lettered = entry["type"] == "list" and bool(_LETTERED.match(entry["text"]))
+        if (entry["type"] == "para" or lettered) and pending is not None:
             prev = out[pending]
             first = entry["text"][:1]
-            hyphen = prev["text"].endswith("-") and first.isalpha()
+            # a word cut at the line end goes on in lower case: 'irrele-' 'vant'. A block that starts
+            # with a capital after a hyphen is something else, a table or a caption beside the column
+            hyphen = prev["text"].endswith("-") and first.isalpha() and not first.isupper()
             # the next block starts where the later rows of the open one start: the same paragraph or
             # list item goes on, also when that edge is the hanging indent of a list
             same_edge = bool((prev.get("rows") or 1) >= 2 and prev.get("x_last") is not None
                              and entry.get("x_first") is not None
                              and abs(entry["x_first"] - prev["x_last"]) <= 0.6 * (prev.get("size") or 10.0))
+            # (for Latin text this is the rule marker uses: the last line is full, or ends in a hyphen,
+            # and the block in the next column or on the next page starts without an indent; an
+            # abstract cut at '(β' and going on with '= 0.027, p < 0.001), which means' shows no
+            # lower case and no dangling word, only this)
             flows = bool(prev.get("open_end") and (same_edge or not entry.get("indented"))
-                         and (cjk_ratio(prev["text"][-200:]) >= 0.2 or cjk_ratio(entry["text"][:80]) >= 0.3))
+                         and (cjk_ratio(prev["text"][-200:]) >= 0.2 or cjk_ratio(entry["text"][:80]) >= 0.3
+                              or ((prev.get("rows") or 1) >= 2 and not _BULLET.match(entry["text"]))))
             continues = (first.islower() or first in u"，,;；)）" or hyphen or flows
                          or bool(_DANGLING.search(prev["text"])))
             moved = (prev.get("page_end", prev["page"]) != entry["page"] or prev.get("col") != entry.get("col")
                      or gap > 0)
-            if continues and (moved or hyphen) and (len(entry["text"]) >= 30 or hyphen
-                                                     or (flows and len(entry["text"]) >= 8)):
+            # The rows of a paragraph with tall inline formulas stand further apart than its other
+            # rows, so the paragraph arrives in pieces. The piece right under an unfinished full row,
+            # starting in lower case or with a bracket, is the same paragraph going on.
+            run_on = False
+            if not moved and prev.get("boxes") and entry.get("boxes") and prev.get("open_end") \
+                    and prev["boxes"][-1][0] == entry["boxes"][0][0] \
+                    and (first.islower() or first in u"(（,，;；)）"):
+                run_on = entry["boxes"][0][2] - prev["boxes"][-1][4] <= 1.2 * (prev.get("size") or 10.0)
+            if lettered and not run_on:
+                continues = False
+            if (continues or run_on) and (moved or hyphen or run_on) and (
+                    len(entry["text"]) >= 30 or hyphen or run_on or (flows and len(entry["text"]) >= 8)):
                 prev["text"] = join_lines([prev["text"], entry["text"]])
+                prev["boxes"] = (prev.get("boxes") or []) + (entry.get("boxes") or [])
                 prev["page_end"] = entry.get("page_end", entry["page"])
                 prev["col"] = entry.get("col")
                 prev["open_end"] = entry.get("open_end")
@@ -1330,7 +1652,10 @@ def _merge_continuations(raw):
                 or (entry.get("open_end") and _vis_len(entry["text"]) >= 40)):
             pending = len(out) - 1
             gap = 0
-        elif entry["type"] in _SKIPPABLE and pending is not None and gap < 14:
+        elif (entry["type"] in _SKIPPABLE or (entry["type"] == "para" and _is_fragment(entry))) \
+                and pending is not None and gap < 14:
+            # (a loose piece, a label of a figure or a cell of a table that was not recognised,
+            # stands between the two halves just as a caption does)
             gap += 1
         else:
             pending = None
@@ -1390,6 +1715,7 @@ def raw_blocks_from_pdf(doc):
     raw = _classify_pdf_blocks(vblocks, body, first_page, toc_titles, geometry, bool(doc.get("bold_info", True)),
                                toc_numbers)
     raw = _postprocess_raw(raw)
+    raw = _join_split_tables(raw)
     raw = _merge_continuations(raw)
     layout = {"two_column_pages": two_col, "body_font_size": body, "furniture_removed": removed,
               "toc_entries": len(toc_titles), "geometry": geometry}
@@ -1708,6 +2034,8 @@ def build_index(docs):
                      "page_end": entry.get("page_end") or entry.get("page"), "sec": current["id"], "para": para,
                      "text": text, "label": label, "line": entry.get("line"),
                      "ocr": bool(entry.get("ocr"))}
+            if entry.get("boxes"):
+                block["boxes"] = [[int(box[0])] + [round(float(v), 1) for v in box[1:]] for box in entry["boxes"]]
             if etype == "heading":
                 block["level"] = current["level"]
             if etype in ("para", "list", "abstract", "footnote", "caption"):
@@ -1738,6 +2066,14 @@ def build_index(docs):
                 sec["chars"] += len(text)
         doc_blocks = [b for b in blocks if b["doc"] == doc_no]
         first_page = doc_blocks[0]["page"] if doc_blocks else None
+        sizes = [(p["page"], [round(float(p["width"]), 1), round(float(p["height"]), 1)])
+                 for p in (doc.get("pages") or []) if p.get("width") and p.get("height")]
+        if sizes and any(b.get("boxes") for b in doc_blocks):
+            common = max(set(tuple(s) for _, s in sizes), key=lambda s: sum(1 for _, t in sizes if tuple(t) == s))
+            layout["page_size"] = list(common)
+            other = OrderedDict((str(page), size) for page, size in sizes if tuple(size) != common)
+            if other:
+                layout["page_sizes_other"] = other
         title_text = _choose_title(page_title, _usable_meta_title((doc.get("meta") or {}).get("title")),
                                    " ".join(b["text"] for b in doc_blocks[:60] if b["page"] == first_page))
         sample = " ".join(b["text"] for b in doc_blocks[:80])
@@ -1759,7 +2095,7 @@ def build_index(docs):
     readable = [b for b in blocks if b["type"] in READABLE_TYPES]
     text_all = " ".join(b["text"] for b in readable)
     index = {
-        "version": 1, "documents": documents, "blocks": blocks, "sections": sections,
+        "version": 2, "documents": documents, "blocks": blocks, "sections": sections,
         "figures": figures, "tables": tables, "abbreviations": find_abbreviations(blocks),
         "missing_refs": missing_references(blocks),
         "stats": {"blocks": len(blocks), "readable_blocks": len(readable),
@@ -1767,10 +2103,60 @@ def build_index(docs):
                   "chars": len(text_all), "est_tokens": est_tokens(text_all),
                   "sentences": sum(len(b["sents"]) for b in readable)},
     }
+    kind, signals = paper_kind(index)
+    index["paper_kind"] = {"kind": kind, "signals": signals}
     return index
 
 
 # ----------------------------------------------------------------------------- views
+
+_REVIEW_TITLE = re.compile(
+    u"综述|綜述|述评|述評|评述|評述|研究进展|研究進展|进展与|進展與|回顾与展望|回顧與展望|"
+    u"\\b(?:a |an )?(?:review|survey|overview|perspective|tutorial|roadmap)\\b|state[- ]of[- ]the[- ]art|"
+    u"\\brecent (?:advances|progress|developments)\\b|\\b(?:advances|progress) (?:in|on|of)\\b", re.I)
+_REVIEW_ABSTRACT = re.compile(
+    u"本文综述|本文綜述|本综述|本綜述|综述了|綜述了|本文回顾|本文回顧|系统梳理|系統梳理|进行了综述|進行了綜述|"
+    u"\\b(?:this|the present|our) (?:review|survey|overview|perspective|tutorial)\\b|"
+    u"\\bwe (?:review|survey|summari[sz]e recent)\\b|\\bin this (?:review|survey|perspective)\\b", re.I)
+# titles of the sections in which a paper reports its own work, compared with the whole heading
+# ('三 全光譜吸收材料的分子工程' names a topic of a review; '2 Materials and methods' does not)
+_OWN_WORK = re.compile(
+    u"^(?:materials? (?:and|&) methods?|methods?|methodology|approach|experimental(?: section| details| setup| "
+    u"methods?| procedures?)?|experiments?(?: and results)?|experimental results|results?(?: and discussions?)?|"
+    u"evaluation|implementation(?: details)?|model|data(?: and methods?)?|"
+    u"实验(?:部分|方法|结果|设计|材料|与方法)?|材料与方法|研究方法|方法|结果(?:与讨论|与分析|和讨论)?|"
+    u"数据(?:与方法|来源)?|模型(?:与方法)?|研究设计|实证分析)$", re.I)
+
+
+def paper_kind(index):
+    """('review', [signals]) when the first document reads as a review article, else ('research', []).
+
+    A review has no data and experiments of its own, so the fields of a paper card mean something
+    else there. The title and the abstract say it most of the time; a long reference list without
+    any section on methods or results says it too.
+    """
+    if not index["documents"]:
+        return "research", []
+    doc = index["documents"][0]
+    blocks = [b for b in index["blocks"] if b["doc"] == doc["doc"]]
+    signals = []
+    title = doc.get("title") or " ".join(b["text"] for b in blocks if b["type"] == "title")
+    found = _REVIEW_TITLE.search(title or "")
+    if found:
+        signals.append(u"标题含“%s”" % found.group(0).strip())
+    in_abstract = set(s["id"] for s in index["sections"] if s["kind"] == "abstract")
+    abstract = " ".join(b["text"] for b in blocks if b["type"] == "abstract"
+                        or (b["sec"] in in_abstract and b["type"] == "para"))[:3000]
+    found = _REVIEW_ABSTRACT.search(abstract)
+    if found:
+        signals.append(u"摘要含“%s”" % found.group(0).strip())
+    references = sum(1 for b in blocks if b["type"] == "reference")
+    own = [s for s in index["sections"] if s["doc"] == doc["doc"] and s["kind"] == "body" and s["level"] <= 1
+           and _OWN_WORK.match(heading_core(s["title"]))]
+    if references >= 100 and not own:
+        signals.append(u"参考文献 %d 条且没有方法或结果章节" % references)
+    return ("review", signals) if signals else ("research", [])
+
 
 def block_map(index):
     return dict((b["id"], b) for b in index["blocks"])

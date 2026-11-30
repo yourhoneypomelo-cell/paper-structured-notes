@@ -87,6 +87,15 @@
 | `from_ocr` | 为 `true` 时该块文字来自 OCR |
 | `used_in` | 引用这条证据的笔记路径 |
 
+## 页面上的位置
+
+从 PDF 取得坐标时（PyMuPDF、pdfplumber、pdfminer、`pdftotext -bbox-layout`），证据表的每一行另有 `bbox`：
+引文所在的块在页面上的矩形，写成 `[页码, x0, y0, x1, y1]` 的列表，单位是页面单位（点），原点在页面左上角。
+一个跨栏或跨页的段落有两个以上的矩形，每一部分一个。页面的宽和高在 `sources` 里该文件的 `page_size`
+（个别页面尺寸不同时另有 `page_sizes_other`）。矩形框住的是整个块，不是其中的某一句；
+它让读者在页面上直接找到那一段，也让 `tools/page_overlay.py` 这样的工具把块画回页面去复核。
+Markdown、文本、Word 等没有页面的材料，以及 OCR 得到的文字，没有 `bbox`。
+
 ## 粒度怎么选
 
 | 笔记内容 | 建议的锚点 |

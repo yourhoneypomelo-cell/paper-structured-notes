@@ -587,6 +587,36 @@ _BBOX_TAG = re.compile(r"<(page|block|line|word)\b([^>]*)>|</(page|block|line|wo
 _ATTR = re.compile(r'(\w+)="([^"]*)"')
 
 
+def _pdfinfo_meta(path, password=None):
+    """Title and author from `pdfinfo`, the companion of pdftotext; empty when it is not installed.
+
+    pdftotext reports word boxes and no fonts, so the size of a line is only an estimate and the
+    title cannot always be told from a label inside a figure. The title the file itself declares
+    helps there; the index uses it only when the first page shows the same words.
+    """
+    meta = {"title": None, "author": None, "toc": []}
+    exe = which("pdfinfo")
+    if not exe:
+        return meta
+    cmd = [exe, "-enc", "UTF-8"]
+    if password is not None:
+        cmd += ["-upw", password]
+    try:
+        code, out, _ = _run(cmd + [path], 10)
+    except Exception:
+        return meta
+    if code != 0:
+        return meta
+    for line in out.decode("utf-8", errors="replace").splitlines():
+        key, _, value = line.partition(":")
+        value = value.strip()
+        if value and key.strip() == "Title":
+            meta["title"] = value
+        elif value and key.strip() == "Author":
+            meta["author"] = value
+    return meta
+
+
 def _pdf_pdftotext(path, budget, password, start=0):
     exe = which("pdftotext")  # one fast call for the whole file, so `start` is not needed
     timeout = max(10, min(120, int(budget.left())))
@@ -671,7 +701,7 @@ def _pdf_pdftotext(path, budget, password, start=0):
                     page["lines"].append(entry)
                 box = None
         return {"extractor": "pdftotext -bbox-layout", "pages": pages, "page_count": len(pages), "pending": [],
-                "meta": {"title": None, "author": None, "toc": []}, "info": {"encrypted": False}, "geometry": True,
+                "meta": _pdfinfo_meta(path, password), "info": {"encrypted": False}, "geometry": True,
                 "bold_info": False}
     cmd = [exe, "-enc", "UTF-8"]
     if password is not None:
@@ -764,8 +794,19 @@ def squeeze_cjk_spaces(text):
 
 def _ocr_image(image_path, ocr, timeout):
     lang = _ocr_langs(ocr)
-    cmd = [ocr["tesseract"], image_path, "stdout"] + (["-l", lang] if lang else [])
-    code, out, err = _run(cmd, timeout)
+    tail = ["-l", lang] if lang else []
+    # The picture goes in through stdin: tesseract on Windows cannot open a file whose path holds
+    # non-ASCII characters (a work folder under a Chinese directory name), and reports only
+    # 'cannot read input file'. The path form is the fallback for a tesseract without stdin.
+    code, out, err = -1, b"", ""
+    try:
+        with open(image_path, "rb") as fh:
+            data = fh.read()
+        code, out, err = _run([ocr["tesseract"], "stdin", "stdout"] + tail, timeout, stdin=data)
+    except OSError as exc:
+        err = str(exc)
+    if code != 0:
+        code, out, err = _run([ocr["tesseract"], image_path, "stdout"] + tail, timeout)
     if code != 0:
         return None, err.strip()[:160]
     return squeeze_cjk_spaces(out.decode("utf-8", errors="replace")), None

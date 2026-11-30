@@ -325,6 +325,9 @@ class EvidenceBook(object):
             row["type"] = block["type"]
             if block.get("label"):
                 row["label"] = block["label"]
+            if block.get("boxes"):
+                # where the block of the quote stands: [page, x0, y0, x1, y1] per part, page units, origin top left
+                row["bbox"] = block["boxes"]
             row["quote"] = quote if len(quote) <= quote_limit else quote[:quote_limit].rstrip() + u"…"
             if len(quote) > quote_limit:
                 # the text before the ellipsis is the source text; the rest is in source_blocks.txt
@@ -532,6 +535,17 @@ def verify(draft, index, case, shown=None):
                         if block["type"] == "reference":
                             warnings.append(_issue("anchor_reference_entry", path,
                                                    u"%s 是参考文献条目，不是论文正文证据" % block_id))
+                        elif block["type"] == "equation":
+                            # the text layer of a formula loses fractions, roots and scripts: a cube
+                            # root over a fraction arrives as '1 − 3 N ∗(N −1) 2L'
+                            warnings.append(_issue(
+                                "anchor_equation", path,
+                                u"%s 是公式块：文字层常丢失分式、根号和上下标的结构，照它转述的公式可能是错的" % block_id,
+                                u"写这个公式算什么、编号和位置即可；公式本身以解释它的正文句为证据，不照文字层重写"))
+                        elif block["type"] in ("heading", "title"):
+                            warnings.append(_issue("anchor_heading", path,
+                                                   u"%s 是标题，标题不是论断的证据" % block_id,
+                                                   u"改引标题下说明这件事的正文句"))
                         if first is None:
                             sentences, how = choose_sentences(block, segment)
                         else:

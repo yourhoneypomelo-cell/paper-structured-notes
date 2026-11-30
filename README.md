@@ -1,6 +1,6 @@
 # AnchorNote：带锚点的论文结构化笔记 Skill
 
-`paper-structured-notes` 是一个 Agent Skill：把一篇论文整理成与原文章节对齐、字段齐备、
+`paper-structured-notes`（产品名 AnchorNote，当前 1.1.0）是一个 Agent Skill：把一篇论文整理成与原文章节对齐、字段齐备、
 每条都能回到原文的结构化笔记，并写出案例合同要求的 `result.json`。
 它为 Bohrium Playground 赛题“阅读10｜文献总结与结构化笔记”而写，也可以装进其他支持 Skill 的 Agent 单独使用。
 
@@ -24,10 +24,12 @@
 | 路径 | 内容 |
 | --- | --- |
 | [`submission/`](submission/) | Skill 本体：`SKILL.md`、10 个 Python 脚本、方法说明、字段字典、锚点格式、异常对照表、笔记模板、最小示例 |
-| [`tests/`](tests/) | pytest 用例：合同读取、版面与章节、锚点与数值核对、异常输入、提交格式 |
+| [`tests/`](tests/) | pytest 用例：合同读取、版面与章节、锚点与数值核对、异常输入、提交格式；`test_page_truth.py` 的断言是对着页面图写的 |
 | [`bench/`](bench/) | 在 DeepSeek Harness 上做有无 Skill 对照的脚本，和三个自拟案例（论文从 arXiv 下载，不随仓库分发） |
-| [`tools/`](tools/) | 生成并核对示例输出、导出本仓库、核对公开链接 |
+| [`tools/`](tools/) | 生成并核对示例输出、导出本仓库、核对公开链接；`page_overlay.py` 把索引的块画回页面，`corpus_check.py` 对照别人写的期望文件计数，`check_survey.py` 核对调研里的出处 |
 | [`docs/reports/blind-runs.md`](docs/reports/blind-runs.md) | 四次试跑的记录：发现了什么，因此改了什么，还有什么没解决 |
+| [`docs/reports/multimodal-review.md`](docs/reports/multimodal-review.md) | 对着页面图的复核：查了哪几层、19 项发现（11 项已改，8 项列为限制）、每种提取器下的计数 |
+| [`docs/reports/oss-survey.md`](docs/reports/oss-survey.md) | 对 49 个开源项目的调研：维护情况是测的，27 条经验各带源码出处，哪些采纳了、哪些没有、为什么 |
 
 ## 试一下
 
@@ -51,13 +53,16 @@ python submission/scripts/anchornote.py prepare \
 
 | 命令 | 结果 |
 | --- | --- |
-| `python -m pytest tests -q` | 313 项通过 |
+| `python -m pytest tests -q` | 355 项通过（其中 14 项需要 `python bench/fetch_papers.py` 下载的三篇论文，没有就跳过） |
+| `python tools/corpus_check.py --expectations DeepPaperNote/evals/expectations --papers DIR --fetch` | DeepPaperNote 语料中的 21 篇 arXiv 论文：图表编号 338 个找到 338 个，题注首尾 42 条全对，标题对 19 篇。1.0.0 是 335、37、19。只用 `pdftotext` 是 337、40、18；只用 pypdf 是 336、题注结尾 21、15 |
+| `python tools/check_survey.py` | 调研的 27 处源码引用都能在所引的行里找到 |
 | `python submission/scripts/an_faults.py` | 在自带示例上注入 17 类错误，全部检出；其中 13 类是报错级，都使状态不为“成功”。另演示 2 类程序看不出的错误（结论范围被夸大、小整数计数写错） |
 | `python submission/scripts/anchornote.py selftest` | 通过 |
 
 版面和章节的规则是对照十篇真实论文写的：六篇英文（单栏、双栏、一篇 68 页的长综述），
 四篇中文（期刊模板、LaTeX 双栏、含大量公式的物理论文、繁体综述）。这些论文不在仓库里；
-`tests/` 用程序生成的 PDF 复现它们的版面，所以测试不依赖任何下载的文件。
+`tests/` 用程序生成的 PDF 或按真实页面坐标写出的行来复现它们的版面，所以除 `test_page_truth.py` 外不依赖下载的文件。
+1.1.0 的每项改动都有一条在 1.0.0（提交 c016083）上不通过的测试：`tests/test_review_fixes.py` 的 28 项里有 24 项。
 
 没有做到的，直说：
 
@@ -65,6 +70,9 @@ python submission/scripts/anchornote.py prepare \
   只能说明流程走得通、哪里让代理为难，不能说明得分。`bench/` 里的脚本用来补这次测量。
 - 程序核对的是位置、引文和数值，不判断转述是否忠实于原意。这一条和其他限制列在
   [`submission/README.md`](submission/README.md) 的“适用范围与限制”里。
+- 公式的文字层会丢掉分式和根号：一条“逐字”的公式引文可能与页面上的公式不一样，而每项校验都通过。
+  程序只能提醒，不能发现。扫描件靠 OCR 读，结构明显变差（一篇 12 页中文论文：15 个标题认出 11 个，表格认不成表格）。
+- 对着页面图看过的只有 5 篇论文的 9 页；独立语料的 21 篇都是机器学习论文，只钉住了标题、图表编号和题注首尾。
 - 比赛的正式案例和它们的 `case.json` 形状没有公开。Skill 在运行时读合同，按多种形状容错；
   三个自拟案例的合同形状是猜的。
 

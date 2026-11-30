@@ -294,6 +294,11 @@ def build_sources(case, index):
             entry["pages_without_text"] = diag["empty_pages"]
         if (doc.get("layout") or {}).get("two_column_pages"):
             entry["two_column_pages"] = len(doc["layout"]["two_column_pages"])
+        if (doc.get("layout") or {}).get("page_size"):
+            # the page the rectangles of the evidence table (bbox) are measured on
+            entry["page_size"] = doc["layout"]["page_size"]
+            if doc["layout"].get("page_sizes_other"):
+                entry["page_sizes_other"] = doc["layout"]["page_sizes_other"]
         sources.append(entry)
     for key, role in (("case_file", "case"), ("task_file", "task")):
         path = case.get(key)
@@ -834,8 +839,10 @@ def write_outputs(paths, case, index, result, status, report):
                                                          ("evidence", evidence)]))
         files.append(("notes.json", u"结构化笔记包与证据表，供程序复用"))
     if evidence:
-        write_text(paths.out("evidence.tsv"), _tsv(evidence, ["ref", "locator", "page", "section", "paragraph",
-                                                              "block", "sentences", "type", "quote", "used_in"]))
+        columns = ["ref", "locator", "page", "section", "paragraph", "block", "sentences", "type", "quote", "used_in"]
+        if any(row.get("bbox") for row in evidence):
+            columns.append("bbox")
+        write_text(paths.out("evidence.tsv"), _tsv(evidence, columns))
         files.append(("evidence.tsv", u"证据表：每条锚点的位置与原文引文，可用表格软件筛选"))
     points = (notes or {}).get("knowledge_points") if isinstance(notes, dict) else None
     if points:
