@@ -35,7 +35,7 @@ from an_draft import TAG_GROUP, normalize_draft, strip_tags, walk_strings  # noq
 from an_extract import extract_material  # noqa: E402
 from an_index import READABLE_TYPES, build_index  # noqa: E402
 from an_result import compute_status  # noqa: E402
-from an_verify import KEY_NOTE, evidence_numbers, statement_numbers, verify  # noqa: E402
+from an_verify import KEY_NOTE, Support, evidence_numbers, statement_numbers, verify  # noqa: E402
 
 EXAMPLE = os.path.join(os.path.dirname(HERE), "examples", "minimal")
 
@@ -254,6 +254,27 @@ def over_length_limit(draft, index, case):
     return None
 
 
+def anchor_moved_elsewhere(draft, index, case):
+    """A statement without numbers keeps its words and gets the anchor of a block that holds none of them."""
+    support = Support(index)
+    # a paragraph on another matter first; in a short paper on one subject every paragraph shares words
+    # with every statement, and what is left is a caption, a footnote or an entry of the reference list
+    order = {"para": 0, "abstract": 0, "footnote": 1, "caption": 2, "table": 3, "reference": 4}
+    targets = sorted((b for b in index["blocks"] if b["type"] in order and len(b["text"]) >= 20),
+                     key=lambda b: order[b["type"]])
+    for path, text, container, key in _key_notes(draft):
+        if "knowledge_points" in path or statement_numbers(text):
+            continue
+        said = strip_tags(text).rstrip()
+        if len(support.weights(said)) < 2:
+            continue
+        for block in targets:
+            if support.check(said, [block["id"]]):
+                container[key] = said + " [@%s]" % block["id"]
+                return u"%s：论断不变，锚点换成了不含它用词的 %s" % (path, block["id"])
+    return None
+
+
 def small_count_wrong(draft, index, case):
     for path, text, container, key in _key_notes(draft):
         match = re.search(u"(?<![\\d.])([2-9])(?=\\s*[种个项次组类篇])", text)
@@ -289,6 +310,7 @@ FAULTS = [
     ("false_not_reported", false_not_reported, ["searched_term_found"], "warning", u"声称未报告但原文有"),
     ("derived_number_marked", derived_number_marked, ["number_derived"], "warning", u"推算值（已标明）"),
     ("direction_reversed", direction_reversed, ["direction_mismatch"], "warning", u"升降方向写反"),
+    ("anchor_moved_elsewhere", anchor_moved_elsewhere, ["anchor_unsupported"], "warning", u"锚点指向与论断无关的块"),
 ]
 BLIND = [
     ("scope_overstated", scope_overstated, u"结论的适用范围被夸大"),

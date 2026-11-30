@@ -1139,5 +1139,17 @@
    "here": "The kinds of expectation of tests/test_page_truth.py",
    "verdict": "adopted"
   }
- ]
+ ],
+ "second_round": {
+  "date": "2026-12-01",
+  "note": "Six helper readers, one question each; reports with file and line per lesson. Not covered by tools/check_survey.py.",
+  "reports": [
+   "docs/reports/oss-notes/S1-paper-notes.md",
+   "docs/reports/oss-notes/S2-skill-authoring.md",
+   "docs/reports/oss-notes/S3-grounding.md",
+   "docs/reports/oss-notes/S4-docling-marker.md",
+   "docs/reports/oss-notes/S5-mineru-pymupdf4llm.md",
+   "docs/reports/oss-notes/S6-scan-bench.md"
+  ]
+ }
 }

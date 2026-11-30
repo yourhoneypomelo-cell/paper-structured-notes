@@ -29,14 +29,20 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TREES = [
     ("submission", "submission", (".md", ".py", ".json", ".txt")),
     ("tests", "tests", (".py",)),
-    ("tools", "tools", (".py",)),
+    ("tools", "tools", (".py", ".json")),
     ("bench", "bench", (".py", ".md", ".json")),
     ("public", "", ("",)),   # the root files of the repository: every file under public/
 ]
 FILES = [("pytest.ini", "pytest.ini"), ("docs/reports/blind-runs.md", "docs/reports/blind-runs.md"),
          ("docs/reports/multimodal-review.md", "docs/reports/multimodal-review.md"),
          ("docs/reports/oss-survey.md", "docs/reports/oss-survey.md"),
-         ("docs/reports/oss-survey.json", "docs/reports/oss-survey.json")]
+         ("docs/reports/oss-survey.json", "docs/reports/oss-survey.json"),
+         ("docs/reports/zh-corpus-pymupdf.json", "docs/reports/zh-corpus-pymupdf.json"),
+         ("docs/reports/zh-corpus-pdftotext.json", "docs/reports/zh-corpus-pdftotext.json")]
+# the reports of the helper readers and of the page judges that the review and the survey rest on
+FILES += [("docs/reports/%s/%s" % (folder, name), "docs/reports/%s/%s" % (folder, name))
+          for folder in ("oss-notes", "page-judges")
+          for name in sorted(os.listdir(os.path.join(ROOT, "docs", "reports", folder))) if name.endswith(".md")]
 SKIP_DIRS = set(["__pycache__", ".pytest_cache", "materials", "runs"])
 KEY_LIKE = re.compile(r"cpk_[A-Za-z0-9_\-]{16,}|sk-[A-Za-z0-9]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}"
                       r"|-----BEGIN [A-Z ]*PRIVATE KEY-----|Bearer [A-Za-z0-9_\-\.]{24,}")

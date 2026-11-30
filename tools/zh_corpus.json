@@ -1,0 +1,652 @@
+{
+ "note": "Open-access papers of mainland Chinese journals used to check the Skill on the layouts such journals print. The PDFs are not stored in this repository: tools/zh_corpus_check.py --fetch downloads them from the publishers. Expected values come from the publisher's article page, from the bookmarks of the PDF or from its metadata, never from the Skill; a value no such source gives is null and is not scored.",
+ "papers": [
+  {
+   "id": "hgxb-44573",
+   "journal": "化工学报 (CIESC Journal)",
+   "url": "https://hgxb.cip.com.cn/CN/article/downloadArticleFile.do?attachType=PDF&id=44573",
+   "kind": "review",
+   "pages": 21,
+   "typesetter": "方正飞翔9.0",
+   "title": "硫基光催化剂在高效光催化制氢中研究进展",
+   "title_source": "publisher page https://hgxb.cip.com.cn/CN/abstract/abstract44573.shtml",
+   "figures": 20,
+   "tables": 1,
+   "references": 70,
+   "counts_source": "publisher page",
+   "headings": null,
+   "headings_source": null,
+   "captions": {
+    "图1": "光催化反应的基本步骤",
+    "图2": "（a）电荷分离及光催化机理示意图；（b）PANI和NCPP的CdS纳米棒示意图[30]",
+    "图3": "（a）Ni@NiSx-CdS光催化剂的合成过程示意图；（b）不同CdS基光催化剂的析氢速率对比图[29]",
+    "图4": "PdS/In2S3催化剂的（a）制备流程示意图和（b）内建电场形成示意图；负载不同助催化剂和不同负载量的（c）产氢速率对比图和（d）产氢性能图；（e）3PdS/In2S3产氢稳定性测试[35]",
+    "图5": "透射电镜（TEM）图像：（a）CoSx；（b）CoSx@In2S3和（c）CoSx@Vs-In2S3；（d）光催化产氢性能图；CoSx@Vs-In2S3核壳光催化剂的（e）稳定性测试、（f）循环产氢测试和（g）产氢反应机制示意图[36]",
+    "图6": "（a）P-In2S3样品的制备流程示意图；（b）AQY；（c）基于光吸收光谱的带隙计算；P-In2S3样品的（d）扫描电子显微镜（SEM）、（e）TEM、（f）HRTEM图像，后方的四个方框区域显示了傅里叶变换；（g）不同样品的累积产氢量；（h）P-In2S3的七次光催化产氢循环与纯In2S3的四次循环对比[37]",
+    "图7": "ZnO/ZnS异质结构纳米棒阵列的（a）高分辨率SEM图像、（b）HRTEM图像；（c）ZnO核（黑色）上ZnS（灰色）壳的阴离子交换生长反应方案；（d）电荷转移过程[39]",
+    "图8": "（a）ZCZ-3的循环稳定性测试和（b）光催化析氢反应前后的XRD谱图[40]",
+    "图9": "M-ZIS的（a）SEM和（b）AC-TEM图；H-ZIS的（c）SEM和（d）AC-TEM[45]",
+    "图10": "（a）B-ZIS和（b）M-ZIS的TEM图像；B-ZIS、M-ZIS和M-ZIS-s的（c）拉曼光谱和（d）UV-vis 吸收光谱图[46]",
+    "图11": "（a）Ni/ZnIn2S4的合成过程示意图；（b）2 wt% Ni/ZnIn2S4的SEM图像；（c）ZnIn2S4和2 wt% Ni/ZnIn2S4的析氢反应机理示意图[47]",
+    "图12": "TEM图像：（a–c）ZnS(en)0.5、（d–f）Cd0.5Zn0.5S（en）x和（g–i）Cd0.5Zn0.5S纳米片[51]",
+    "图13": "CZS纳米棒的（a）SEM、（b）TEM和（c，d）HRTEM图像；（e）CdS、ZnS、CZS和1.0 wt% Pt/CZS的光催化析氢速率；（f）CZS在可见光照射下25 h的光催化稳定性[52]",
+    "图14": "（a-c）15 wt% NiB/ZnCdS的TEM图像；x wt% NiB/ZnCdS样品的（d）析氢量、（e）析氢速率、（f）AQY和（g）UV-vis吸收光谱；（h）15 wt% NiB/ZnCdS经5次循环后的析氢量和（i）稳定性[53]",
+    "表1": "典型硫基光催化剂析氢性能汇总表",
+    "图15": "（a）ZIS、（b）FS和（c）FS@ZIS-30的SEM图像；（d）FS@ZIS-30的TEM和（e）HRTEM图像；在AM 1.5G照射下，光热辅助光催化析氢实际反应过程中（f）FS@ZIS-30和（g）ZIS样品的温度分布图[56]",
+    "图16": "（a）ZnCdS和（b-d）MoS2的的SEM图像。（e-f）MoS2的TEM和HRTEM图像，（g-h）10% M/ZCS的TEM和HRTEM图像[57]",
+    "图17": "（a, b）ut-MoS2/ZIS的TEM图像；（c）MoS2的UV-vis吸收光谱[58]",
+    "图18": "（a）Mn0.5Cd0.5S和（b）3% Ni-Mn0.5Cd0.5S的SEM图像[60]",
+    "图19": "ZCM-3样品的（a）SEM，（b）HRTEM图像；（c）析氢反应循环性测试[64]",
+    "图20": "CdS-7.5NPO的（a）TEM图像和（b）HRTEM图像；CdS-xNiPOi系列样品的（c）紫外-可见吸收光谱和（d）M-S曲线[65]注:CdS-xNPO series of samples[65]"
+   },
+   "doi": "10.11949/0438-1157.20251084"
+  },
+  {
+   "id": "hgxb-44578",
+   "journal": "化工学报 (CIESC Journal)",
+   "url": "https://hgxb.cip.com.cn/CN/article/downloadArticleFile.do?attachType=PDF&id=44578",
+   "kind": "research",
+   "pages": 15,
+   "typesetter": "方正飞翔9.0",
+   "title": "基于动态规划优化的模糊逻辑控制在热电联供系统中的应用研究",
+   "title_source": "publisher page https://hgxb.cip.com.cn/CN/abstract/abstract44578.shtml",
+   "figures": 11,
+   "tables": 9,
+   "references": 35,
+   "counts_source": "publisher page",
+   "headings": null,
+   "headings_source": null,
+   "captions": {
+    "表1": "燃料电池寿命衰减参数",
+    "表2": "c与α（c）之间的关系",
+    "图1": "PEMFC-CHP系统图",
+    "图2": "实验结果验证PEMFC模型",
+    "图3": "六种典型用能模式",
+    "图4": "模糊逻辑控制器结构示意图",
+    "表3": "不同离散点数下Ifc与SOC离散步长设置",
+    "图5": "不同离散点数下PEMFC-CHP的功率分配与性能指标对比注:under different discretization levels",
+    "表4": "不同离散点数下PEMFC与锂电池运行特性对比",
+    "图6": "不同离散点数系统仿真时长",
+    "表5": "不同优化目标及权重配置",
+    "图7": "不同优化目标下PEMFC-CHP功率分配与性能指标对比",
+    "表6": "不同优化目标下PEMFC与锂电池运行特性对比",
+    "表7": "不同权重分配",
+    "图8": "不同权重配置下PEMFC-CHP功率分配与性能指标对比",
+    "表8": "不同权重配置下PEMFC与锂电池运行特性对比",
+    "图9": "DP-FLC控制器",
+    "图10": "不同优化方案对比",
+    "表9": "不同优化方案下PEMFC与锂电池运行特性对比",
+    "图11": "PEMFC-CHP系统输出特性"
+   },
+   "doi": "10.11949/0438-1157.20251287"
+  },
+  {
+   "id": "hgxb-44586",
+   "journal": "化工学报 (CIESC Journal)",
+   "url": "https://hgxb.cip.com.cn/CN/article/downloadArticleFile.do?attachType=PDF&id=44586",
+   "kind": "research",
+   "pages": 10,
+   "typesetter": "方正飞翔9.0",
+   "title": "高性能共价有机框架阴离子交换膜及其燃料电池与电解水应用",
+   "title_source": "publisher page https://hgxb.cip.com.cn/CN/abstract/abstract44586.shtml",
+   "figures": 10,
+   "tables": 1,
+   "references": 33,
+   "counts_source": "publisher page",
+   "headings": null,
+   "headings_source": null,
+   "captions": {
+    "图1": "COF材料的制备路径",
+    "图2": "QPTP-COF AEMs的制备路径",
+    "图3": "A-COF材料的（a）TEM谱图，（b）XRD谱图以及（e）（f）SEM谱图，修饰后的COF 材料的（c）TEM谱图，（d）XRD谱图以及（g）（h）SEM谱图",
+    "图4": "A-COF材料的（a）N2吸附/解吸等温线和（b）孔径分布图",
+    "图5": "QPTP-COF AEM的（a）二维核磁谱图和（b）化学结构式。",
+    "图6": "QPTP-COF AEM的（a）SEM表面图和膜照片，（b）SEM截面图，（c）TEM图，QPTP AEM的（d）SEM表面图和膜照片，（e）SEM截面图和（f）TEM图，（g）QPTP-COF作为离聚物配置的催化剂浆料的TEM图",
+    "图7": "QPTP-COF 和QPTP的TGA曲线",
+    "图8": "QPTP-COF 和QPTP的（a）OH-电导率和（b）拉伸性能",
+    "表1": "QPTP AEM 和QPTP-COF AEM的性能",
+    "图10": "QPTP-COF AEM耐碱测试后的（a）OH-电导率的保留率和（b）核磁谱图",
+    "图11": "QPTP-COF AEM 和QPTP AEM的（a）燃料电池性能（0 kPa），（b）燃料电池性能（100 kPa），（c）电解水性能和（d）相关性能对比图。"
+   },
+   "doi": "10.11949/0438-1157.20251392"
+  },
+  {
+   "id": "hgxb-44591",
+   "journal": "化工学报 (CIESC Journal)",
+   "url": "https://hgxb.cip.com.cn/CN/article/downloadArticleFile.do?attachType=PDF&id=44591",
+   "kind": "research",
+   "pages": 14,
+   "typesetter": "方正飞翔9.0",
+   "title": "基于准二维模型的PEMFC冷启动特性研究",
+   "title_source": "publisher page https://hgxb.cip.com.cn/CN/abstract/abstract44591.shtml",
+   "figures": 14,
+   "tables": 1,
+   "references": 41,
+   "counts_source": "publisher page",
+   "headings": null,
+   "headings_source": null,
+   "captions": {
+    "图1": "PEMFC准二维模型",
+    "图2": "PEMFC准二维模型示意图",
+    "表1": "模型参数",
+    "图3": "模拟结果与实验数据对比",
+    "图4": "不同启动电流密度下的电压曲线",
+    "图5": "不同启动电流密度下的温度分布",
+    "图6": "阴极内水分布（a）和CCL内水含量变化（b）",
+    "图7": "阴极内冰分布（a）和阴极CCL内冰含量变化（b）",
+    "图8": "采用辅助加热后的电池冷启动电压曲线（a）和阴极催化层中液态水和冰的含量（b）",
+    "图9": "燃料电池采用进气辅助加热时冷启动的温度曲线",
+    "图10": "在I=0.2 A/cm²（a）和I=0.4 A/cm²（b）条件下，带冷却液加热的燃料电池的输出电压",
+    "图11": "在I=0.2A/cm²（a）和I=0.4A/cm²（b）条件下，带冷却液加热的电池催化层温度",
+    "图12": "在I=0.2A/cm²（a）和I=0.4A/cm²（b）条件下，催化层中水和冰的含量",
+    "图13": "电流密度、电压和冷却液加热功率随时间的变化",
+    "图14": "电池阴极内部温度、冰和水含量变化"
+   },
+   "doi": "10.11949/0438-1157.20250566"
+  },
+  {
+   "id": "hgxb-44595",
+   "journal": "化工学报 (CIESC Journal)",
+   "url": "https://hgxb.cip.com.cn/CN/article/downloadArticleFile.do?attachType=PDF&id=44595",
+   "kind": "research",
+   "pages": 15,
+   "typesetter": "方正飞翔9.0",
+   "title": "Z型通道印刷电路板式换热器中S-CO2热工水力分析与结构优化",
+   "title_source": "publisher page https://hgxb.cip.com.cn/CN/abstract/abstract44595.shtml",
+   "figures": 14,
+   "tables": 8,
+   "references": 34,
+   "counts_source": "publisher page",
+   "headings": null,
+   "headings_source": null,
+   "captions": {
+    "图1": "布雷顿循环PTES热机模型",
+    "图2": "PCHE结构及计算单元示意图",
+    "图3": "网格无关性验证",
+    "图4": "数值模型验证[22]",
+    "图5": "四种不同截面形状",
+    "表1": "不同截面形状对应的热工水力性能值",
+    "图6": "不同截面形状速度云图",
+    "图7": "Z型PCHE结构示意图",
+    "表2": "不同通道类型对应的热工水力性能值",
+    "图8": "直通型PCHE和Z型PCHE截面速度云图",
+    "图9": "四种通道截面放置方式",
+    "表3": "不同通道截面放置方式对应热工水力性能值",
+    "图10": "直径对PCHE性能的影响",
+    "图11": "节距对PCHE性能的影响",
+    "图12": "转角对PCHE性能的影响",
+    "表4": "正交试验因素水平表",
+    "表5": "正交试验方案及仿真结果",
+    "表6": "Nu、f以及PEC极差分析表",
+    "表7": "Nu、f以及PEC方差分析表",
+    "表8": "各较优因子组合性能对比",
+    "图13": "Reynolds数对PCHE性能的影响",
+    "图14": "入口温度对PCHE性能的影响"
+   },
+   "doi": "10.11949/0438-1157.20251480"
+  },
+  {
+   "id": "hgxb-44600",
+   "journal": "化工学报 (CIESC Journal)",
+   "url": "https://hgxb.cip.com.cn/CN/article/downloadArticleFile.do?attachType=PDF&id=44600",
+   "kind": "research",
+   "pages": 14,
+   "typesetter": "方正飞翔9.0",
+   "title": "管壁弹性对超高压压缩机管路气流脉动特性的影响",
+   "title_source": "publisher page https://hgxb.cip.com.cn/CN/abstract/abstract44600.shtml",
+   "figures": 11,
+   "tables": 0,
+   "references": 30,
+   "counts_source": "publisher page",
+   "headings": null,
+   "headings_source": null,
+   "captions": {
+    "图1": "时空网格及特征线",
+    "图2": "应变法测试方案",
+    "图3": "测点应变片",
+    "图4": "二级排气管路系统",
+    "图5": "计算与测试的测点压力脉动频谱对比",
+    "图6": "数值计算的测点压力脉动频谱",
+    "图7": "非刚性及刚性管道计算的压力脉动峰峰值",
+    "图8": "非刚性及刚性管道计算的平均声速(运行工况)",
+    "图9": "非刚性及刚性管道计算的平均声速（设计工况）",
+    "图10": "非刚性管道压力脉动随壁厚的变化",
+    "图11": "压力脉动随管道内径的变化"
+   },
+   "doi": "10.11949/0438-1157.20251381"
+  },
+  {
+   "id": "buct-16450",
+   "journal": "北京化工大学学报（自然科学版）",
+   "url": "https://journal.buct.edu.cn/CN/article/downloadArticleFile.do?attachType=PDF&id=16450",
+   "kind": "research",
+   "pages": 6,
+   "typesetter": "方正飞翔9.0",
+   "title": null,
+   "title_source": null,
+   "figures": null,
+   "tables": null,
+   "references": null,
+   "counts_source": null,
+   "headings": null,
+   "headings_source": null,
+   "captions": null
+  },
+  {
+   "id": "buct-16470",
+   "journal": "北京化工大学学报（自然科学版）",
+   "url": "https://journal.buct.edu.cn/CN/article/downloadArticleFile.do?attachType=PDF&id=16470",
+   "kind": "research",
+   "pages": 13,
+   "typesetter": "方正飞翔9.0",
+   "title": null,
+   "title_source": null,
+   "figures": null,
+   "tables": null,
+   "references": null,
+   "counts_source": null,
+   "headings": null,
+   "headings_source": null,
+   "captions": null
+  },
+  {
+   "id": "buct-16480",
+   "journal": "北京化工大学学报（自然科学版）",
+   "url": "https://journal.buct.edu.cn/CN/article/downloadArticleFile.do?attachType=PDF&id=16480",
+   "kind": "research",
+   "pages": 9,
+   "typesetter": "方正飞翔9.0",
+   "title": "基于人工势场的无人机三维路径规划",
+   "title_source": "PDF metadata",
+   "figures": null,
+   "tables": null,
+   "references": null,
+   "counts_source": null,
+   "headings": null,
+   "headings_source": null,
+   "captions": null
+  },
+  {
+   "id": "buct-16492",
+   "journal": "北京化工大学学报（自然科学版）",
+   "url": "https://journal.buct.edu.cn/CN/article/downloadArticleFile.do?attachType=PDF&id=16492",
+   "kind": "review",
+   "pages": 16,
+   "typesetter": "方正飞翔9.0",
+   "title": "非固化橡胶沥青防水涂料研究与应用进展",
+   "title_source": "PDF metadata",
+   "figures": null,
+   "tables": null,
+   "references": null,
+   "counts_source": null,
+   "headings": null,
+   "headings_source": null,
+   "captions": null
+  },
+  {
+   "id": "cje-2026.04.04.001",
+   "journal": "工程科学学报",
+   "url": "https://cje.ustb.edu.cn/cn/article/pdf/preview/10.13374/j.issn2095-9389.2026.04.04.001.pdf",
+   "kind": "research",
+   "pages": 14,
+   "typesetter": "SoWise",
+   "title": null,
+   "title_source": null,
+   "figures": null,
+   "tables": null,
+   "references": null,
+   "counts_source": null,
+   "headings": [
+    [
+     1,
+     "1 岩体可爆性评价指标体系"
+    ],
+    [
+     2,
+     "1.1 评价指标的选取"
+    ],
+    [
+     2,
+     "1.2 可爆性分级标准确定"
+    ],
+    [
+     1,
+     "2 综合权重计算方法"
+    ],
+    [
+     2,
+     "2.1 改进层次分析法"
+    ],
+    [
+     2,
+     "2.2 熵权法"
+    ],
+    [
+     2,
+     "2.3 指标综合权重计算"
+    ],
+    [
+     1,
+     "3 基于综合赋权–多维联系云模型的构建"
+    ],
+    [
+     2,
+     "3.1 多维联系云模型原理"
+    ],
+    [
+     2,
+     "3.2 多维联系云模型数字特征计算"
+    ],
+    [
+     2,
+     "3.3 综合联系度计算与等级判定"
+    ],
+    [
+     1,
+     "4 模型验证"
+    ],
+    [
+     2,
+     "4.1 指标数据采集"
+    ],
+    [
+     2,
+     "4.2 指标权重计算"
+    ],
+    [
+     2,
+     "4.3 多维云数字特征计算"
+    ],
+    [
+     2,
+     "4.4 模型分级结果及比较"
+    ],
+    [
+     1,
+     "5 结论"
+    ],
+    [
+     1,
+     "参考文献"
+    ]
+   ],
+   "headings_source": "bookmarks of the PDF",
+   "captions": null
+  },
+  {
+   "id": "cje-20260717",
+   "journal": "工程科学学报 (accepted manuscript)",
+   "url": "https://cje.ustb.edu.cn/cn/article/pdf/preview/10.13374/j.issn2095-9389.2026.07.17.001.pdf",
+   "kind": "research",
+   "pages": 15,
+   "typesetter": "WPS",
+   "title": null,
+   "title_source": null,
+   "figures": null,
+   "tables": null,
+   "references": null,
+   "counts_source": null,
+   "headings": null,
+   "headings_source": null,
+   "captions": null
+  },
+  {
+   "id": "aps-20260683",
+   "journal": "物理学报",
+   "url": "https://wulixb.iphy.ac.cn/cn/article/pdf/preview/10.7498/aps.75.20260683.pdf",
+   "kind": "research",
+   "pages": 12,
+   "typesetter": "SoWise",
+   "title": null,
+   "title_source": null,
+   "figures": null,
+   "tables": null,
+   "references": null,
+   "counts_source": null,
+   "headings": [
+    [
+     1,
+     "1 引 言"
+    ],
+    [
+     1,
+     "2 装置设计与结构"
+    ],
+    [
+     2,
+     "2.1 SL-EBIT主体结构"
+    ],
+    [
+     2,
+     "2.2 真空和注气系统"
+    ],
+    [
+     2,
+     "2.3 电源控制系统"
+    ],
+    [
+     2,
+     "2.4 电磁场和电子轨迹模拟"
+    ],
+    [
+     3,
+     "2.4.1 电场和磁场"
+    ],
+    [
+     3,
+     "2.4.2 电子轨迹"
+    ],
+    [
+     2,
+     "2.5 装置运行和电子束性能测试"
+    ],
+    [
+     2,
+     "2.6 光谱校刻系统及其测试实验"
+    ],
+    [
+     1,
+     "3 高电荷态氩离子的光谱测量"
+    ],
+    [
+     1,
+     "4 结 论"
+    ],
+    [
+     1,
+     "参考文献"
+    ]
+   ],
+   "headings_source": "bookmarks of the PDF",
+   "captions": null
+  },
+  {
+   "id": "aps-20260829",
+   "journal": "物理学报",
+   "url": "https://wulixb.iphy.ac.cn/cn/article/pdf/preview/10.7498/aps.75.20260829.pdf",
+   "kind": "review",
+   "pages": 14,
+   "typesetter": "SoWise",
+   "title": null,
+   "title_source": null,
+   "figures": null,
+   "tables": null,
+   "references": null,
+   "counts_source": null,
+   "headings": [
+    [
+     1,
+     "1 引 言"
+    ],
+    [
+     1,
+     "2 低能区氘氚聚变反应截面实验和数据汇编评价工作"
+    ],
+    [
+     1,
+     "3 D-T聚变反应各向异性研究"
+    ],
+    [
+     1,
+     "4 各技术路线优缺点及实验数据比较"
+    ],
+    [
+     2,
+     "4.1 厚靶实验"
+    ],
+    [
+     2,
+     "4.2 薄锆/钛靶实验"
+    ],
+    [
+     2,
+     "4.3 气体靶实验"
+    ],
+    [
+     1,
+     "5 各参数化公式的对比分析"
+    ],
+    [
+     1,
+     "6 结论和展望"
+    ],
+    [
+     1,
+     "数据可用性声明"
+    ],
+    [
+     1,
+     "参考文献"
+    ]
+   ],
+   "headings_source": "bookmarks of the PDF",
+   "captions": null
+  },
+  {
+   "id": "crad-202660306",
+   "journal": "计算机研究与发展",
+   "url": "https://crad.ict.ac.cn/cn/article/pdf/preview/10.7544/issn1000-1239.202660306.pdf",
+   "kind": "research",
+   "pages": 17,
+   "typesetter": "SoWise",
+   "title": null,
+   "title_source": null,
+   "figures": null,
+   "tables": null,
+   "references": null,
+   "counts_source": null,
+   "headings": [
+    [
+     1,
+     "1 模型设计"
+    ],
+    [
+     2,
+     "1.1 单模态特征提取"
+    ],
+    [
+     2,
+     "1.2 冲突感知模块CA"
+    ],
+    [
+     2,
+     "1.3 可学习情感语义对齐模块LAS"
+    ],
+    [
+     2,
+     "1.4 双分支情感预测模块DAP"
+    ],
+    [
+     1,
+     "2 实验与结果分析"
+    ],
+    [
+     2,
+     "2.1 数据集与评估指标"
+    ],
+    [
+     2,
+     "2.2 实验设置"
+    ],
+    [
+     2,
+     "2.3 对比实验分析"
+    ],
+    [
+     3,
+     "2.3.1 基于MOSI和MOSEI的对比模型"
+    ],
+    [
+     3,
+     "2.3.2 MELD对比方法"
+    ],
+    [
+     3,
+     "2.3.3 对比实验结果分析"
+    ],
+    [
+     2,
+     "2.4 消融实验分析"
+    ],
+    [
+     3,
+     "2.4.1 核心模块消融"
+    ],
+    [
+     3,
+     "2.4.2 LAS与DAP模块内部消融"
+    ],
+    [
+     3,
+     "2.4.3 可靠性权重分析"
+    ],
+    [
+     3,
+     "2.4.4 CA模块冲突响应分析"
+    ],
+    [
+     1,
+     "3 超参数敏感性分析"
+    ],
+    [
+     2,
+     "3.1 情感语义中心数量k"
+    ],
+    [
+     2,
+     "3.2 语义对齐损失权重λ"
+    ],
+    [
+     2,
+     "3.3 残差调整项的强度系数α"
+    ],
+    [
+     1,
+     "4 可视化与案例分析"
+    ],
+    [
+     2,
+     "4.1 情感语义中心匹配可视化"
+    ],
+    [
+     2,
+     "4.2 案例分析"
+    ],
+    [
+     1,
+     "5 结 语"
+    ],
+    [
+     1,
+     "作者贡献声明"
+    ],
+    [
+     1,
+     "参考文献"
+    ]
+   ],
+   "headings_source": "bookmarks of the PDF",
+   "captions": null
+  }
+ ]
+}

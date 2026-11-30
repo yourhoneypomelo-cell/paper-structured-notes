@@ -737,3 +737,645 @@ def test_tesseract_without_stdin_still_gets_the_path(monkeypatch, tmp_path):
     monkeypatch.setattr(an_extract, "_run", fake_run)
     text, err = an_extract._ocr_image(str(picture), {"tesseract": "tesseract", "languages": ["eng"]}, 30)
     assert text == "page one" and len(calls) == 2 and calls[1][1] == str(picture)
+
+
+# ============================================================================= found by the independent page judges
+# (docs/reports/page-judges/V1.md and V2.md: 33 pages of 12 papers read against their pictures)
+
+# ----------------------------------------------------------------------------- Symbol-font characters
+
+def test_symbol_font_characters_are_read_as_what_they_show():
+    """arXiv:2512.24678 p.3 shows M⁻¹cm⁻¹; the text layer holds U+F02D (Symbol font, private use) for
+    the minus sign, which no reader can see, so the quote read 'M1cm1'. Word sets Greek letters and
+    operators this way: 0xF000 plus the code of the character in the Symbol font."""
+    from an_formats import clean_line
+
+    assert clean_line(u"M\uf02d1 cm\uf02d1") == u"M−1 cm−1"
+    assert clean_line(u"\uf077是角频率，\uf067表示退相干率") == u"ω是角频率，γ表示退相干率"
+    assert clean_line(u"\uf070→\uf070*") == u"π→π*"
+    assert clean_line(u"\uf057 = 2\uf070 \uf0b4 6 MHz, \uf044 \uf0b3 0, \uf0b1 0.5") == u"Ω = 2π × 6 MHz, Δ ≥ 0, ± 0.5"
+
+
+def test_private_use_characters_outside_the_symbol_font_range_are_left_alone():
+    from an_formats import clean_line
+
+    # bracket pieces of a TeX extension font and an unassigned code: not Symbol-font codes
+    assert clean_line(u"a \uf8f4 b \ue123 c") == u"a \uf8f4 b \ue123 c"
+
+
+def test_list_bullet_is_a_bullet_and_a_greek_letter_at_a_line_start_stays_a_letter():
+    """Without the font name only those dingbat bullets can be told that are no letter in the Symbol font."""
+    from an_formats import clean_line
+
+    assert clean_line(u"\uf0a7 first item of the list") == u"\u2022 first item of the list"
+    assert clean_line(u"\uf0b7 second item") == u"\u2022 second item"
+    # '... the wavelength' / 'λ of the probe field': a wrapped sentence, not a list
+    assert clean_line(u"\uf06c of the probe field is 795 nm") == u"\u03bb of the probe field is 795 nm"
+
+
+def test_raised_greek_letter_and_raised_minus_get_the_caret():
+    """arXiv:2206.07697 p.6: S with a raised ν read 'Sν'."""
+    import an_extract
+
+    assert an_extract._RAISED_RUN.match(u"ν")
+    assert an_extract._RAISED_RUN.match(u"−1")
+    assert not an_extract._RAISED_RUN.match(u"[18-20]")
+
+
+# ----------------------------------------------------------------------------- a paragraph goes on in its own type
+
+def two_column_pages_with_notes():
+    """arXiv:2012.07436 p.7-8: the last paragraph of page 7 ends its page with a full row ('... gets OOM').
+    Page 8 opens with a table, two notes under it in small type, its caption; the paragraph goes on
+    further down the left column ('in extreme cases ...')."""
+    one = [("Informer", 54.0, 40.0, 200.0, 14.0, True)]
+    one += column(54.0, 292.0, 70.0, 40, 10.0, 11.0, last="which is reported in the first table of this section.")
+    one += column(320.0, 558.0, 70.0, 40, 10.0, 11.0, first="The performance of the sparse attention is compared here.",
+                  last="with a longer input than its counterparts. The LogTrans gets OOM")
+    one[-1] = (one[-1][0], 320.0, one[-1][2], 558.0, 10.0)      # the last row fills its column
+    two = []
+    y = 57.0
+    for row in (("Prediction length", "336", "480", "720", "960"), ("Informer", "0.249", "0.208", "0.225", "0.199"),
+                ("Informer-dagger", "0.229", "0.215", "0.204", "-"), ("LogTrans", "0.263", "0.277", "0.280", "-"),
+                ("Reformer", "1.875", "1.865", "1.861", "1.862")):
+        two += [(row[0], 113.0, y, 113.0 + 5.2 * len(row[0]), 9.0)]
+        two += [(cell, 250.0 + 60.0 * k, y, 250.0 + 60.0 * k + 24.0, 9.0) for k, cell in enumerate(row[1:])]
+        y += 12.0
+    two += [("1 Informer-dagger removes the self-attention distilling from Informer.", 113.0, 132.0, 344.0, 7.5),
+            ("2 The - indicates failure for the out-of-memory.", 113.0, 142.0, 300.0, 7.5),
+            ("Table 5: Ablation study of the self-attention distilling.", 199.0, 162.0, 413.0, 9.0)]
+    two += column(54.0, 292.0, 200.0, 20, 10.0, 11.0, first="in extreme cases because its public implementation is the mask of the",
+                  last="and reaches smaller memory usage.")
+    two += column(320.0, 558.0, 200.0, 20, 10.0, 11.0, first="Performance of the decoder is evaluated in the same setting.",
+                  last="The decoder achieves better results on every horizon.")
+    return [one, two]
+
+
+def test_paragraph_does_not_go_on_in_notes_set_in_smaller_type():
+    index = index_from_lines(two_column_pages_with_notes(), width=612.0, height=792.0)
+    paragraph = block_with(index, "The LogTrans gets OOM")
+    assert "removes the self-attention distilling" not in paragraph["text"], "table notes are not the rest of a paragraph"
+    assert "gets OOM in extreme cases because its public implementation" in paragraph["text"]
+    assert (paragraph["page"], paragraph["page_end"]) == (1, 2)
+    assert block_with(index, "removes the self-attention distilling")["id"] != paragraph["id"]
+
+
+def test_paragraph_does_not_take_in_a_short_row_of_table_headers():
+    """arXiv:2403.03206 p.7: the paragraph at the foot of the left column goes on in the right column
+    below a small table; the row of column names above the table was put into the sentence."""
+    lines = [("Scaling rectified flow", 55.0, 30.0, 300.0, 14.0, True),
+             ("1 Improved captions", 55.0, 52.0, 200.0, 12.0, True)]   # (5.2.2 on the page; a table needs a section to stand in)
+    lines += column(55.0, 291.0, 70.0, 56, 10.0, 11.5, first="Betker et al. demonstrated that synthetic captions improve models.",
+                    last="generated captions can greatly improve text-to-image models trained at scale since the")
+    lines[-1] = (lines[-1][0], 55.0, lines[-1][2], 291.0, 10.0)
+    lines += [("success rate [%]", 396.0, 86.0, 456.0, 9.0), ("success rate [%]", 468.0, 86.0, 528.0, 9.0)]
+    y = 100.0
+    for row in (("Color Attribution", "11.75", "24.75"), ("Colors", "71.54", "68.09"), ("Position", "6.50", "18.00"),
+                ("Counting", "33.44", "41.56"), ("Overall score", "43.27", "49.78")):
+        lines += [(row[0], 319.0, y, 319.0 + 5.0 * len(row[0]), 9.0), (row[1], 420.0, y, 444.0, 9.0), (row[2], 484.0, y, 508.0, 9.0)]
+        y += 12.0
+    lines += column(307.0, 543.0, 253.0, 30, 10.0, 11.5, first="captions are simplistic and lack detail, we use a vision-language model to",
+                    last="we use a ratio of 50 % original and 50 % synthetic captions.")
+    index = index_from_lines([lines], width=612.0, height=792.0)
+    paragraph = block_with(index, "captions are simplistic and lack detail")
+    assert "trained at scale since the captions are simplistic and lack detail" in paragraph["text"]
+    assert "success rate" not in paragraph["text"]
+
+
+def test_column_paragraph_does_not_go_on_in_a_block_that_spans_the_page():
+    """arXiv:2403.03206 p.7-8: '... with one' at the foot of a column was joined to the prompts printed
+    across the whole width under the pictures of the next page."""
+    one = [("Scaling rectified flow", 55.0, 40.0, 300.0, 14.0, True)]
+    one += column(55.0, 291.0, 70.0, 56, 10.0, 11.5, last="is shown in the table on the right.")
+    one += column(307.0, 543.0, 70.0, 56, 10.0, 11.5, first="In this section, we compare the performance of existing backbones.",
+                  last="we compare three variants of the architecture and train each of them with one")
+    one[-1] = (one[-1][0], 307.0, one[-1][2], 543.0, 10.0)
+    two = [("an old rusted robot wearing pants and a jacket riding skis in a supermarket. smiling cartoon dog sits at a table,",
+            87.0, 378.0, 539.0, 10.0),
+           ("coffee mug on hand, as a room goes up in flames.", 87.0, 390.0, 300.0, 10.0)]
+    two += column(55.0, 291.0, 420.0, 26, 10.0, 11.5, first="text encoder and report the validation loss of each.",
+                  last="The largest model reaches the lowest loss.")
+    two += column(307.0, 543.0, 420.0, 26, 10.0, 11.5, first="Further details are given in the appendix.",
+                  last="We release the evaluation prompts.")
+    index = index_from_lines([one, two], width=612.0, height=792.0)
+    paragraph = block_with(index, "train each of them with one")
+    assert "rusted robot" not in paragraph["text"]
+    assert "with one text encoder and report the validation loss" in paragraph["text"]
+
+
+# ----------------------------------------------------------------------------- a text layer without full stops
+
+def chinese_page(sentence_end):
+    body = (u"全光譜吸收材料被視為提升太陽能利用率的關鍵策略"
+            u"，其吸收範圍涵蓋紫外光可見光與近紅外光區域" + sentence_end)
+    lines = [(u"一 全光譜吸收簡介", 72.0, 60.0, 200.0, 12.0, True)]
+    lines += [(body, 72.0, 80.0 + 16.0 * i, 523.0, 10.5) for i in range(44)]
+    return lines
+
+
+def test_text_layer_without_full_stops_is_reported():
+    """arXiv:2512.24678: the page shows full stops and enumeration commas; the text layer has none. Quotes
+    are the text layer as it is, so the result must say that their punctuation is not the page's."""
+    index = index_from_lines([chinese_page(u" "), chinese_page(u" ")])
+    diag = index["documents"][0]["diag"]
+    assert any("full stop" in w for w in diag.get("warnings") or []), diag
+    assert any("punctuation" in t for t in diag.get("human_takeover") or [])
+    assert index["documents"][0]["layout"].get("punctuation_unreliable") is True
+
+
+def test_chinese_text_with_its_full_stops_is_not_reported():
+    index = index_from_lines([chinese_page(u"。"), chinese_page(u"。")])
+    diag = index["documents"][0]["diag"]
+    assert not any("full stop" in w for w in diag.get("warnings") or [])
+    assert "punctuation_unreliable" not in index["documents"][0]["layout"]
+
+
+# ----------------------------------------------------------------------------- found by the helper readers
+
+def test_title_with_the_word_review_and_an_abstract_that_claims_a_result_is_research(make_case):
+    """DeepPaperNote tests this very title (tests/test_common.py): a method paper named 'A Review of ...'."""
+    paper = ("# A Review of Optimizer Stability\n\n## Abstract\n\nWe propose a new optimizer that stays stable "
+             "at a learning rate of 0.1.\n\n## 1 Method\n\nThe update rule clips the second moment.\n")
+    case = make_case(paper=paper)
+    code, out = case.run("prepare")
+    assert case.index()["paper_kind"]["kind"] == "research" and "PAPER KIND" not in out
+
+
+def test_duplicate_keys_of_a_draft_are_merged_and_reported():
+    """A model that writes "points" twice in one section lost the first list without a word."""
+    from an_common import loads_tolerant
+
+    obj, repairs, err = loads_tolerant(u'{"sec": "S2", "points": ["a [@B001]"], "points": ["b [@B002]"], "role": "x", "role": "y"}')
+    assert err is None
+    assert obj["points"] == ["a [@B001]", "b [@B002]"], "two lists under one key are joined"
+    assert obj["role"] == "y"
+    assert any("points" in r and "merged" in r for r in repairs)
+    assert any("role" in r and "dropped" in r for r in repairs)
+
+
+def test_draft_without_duplicate_keys_reports_nothing():
+    from an_common import loads_tolerant
+
+    obj, repairs, err = loads_tolerant(u'{"a": {"b": [1]}, "c": "d"}')
+    assert err is None and repairs == [] and obj == {"a": {"b": [1]}, "c": "d"}
+
+
+# ----------------------------------------------------------------------------- a table across both columns
+
+def spanning_table_page(caption_below=True):
+    """arXiv:1512.03385 p.5, Table 1: a table set across both columns of a two-column page."""
+    lines = [("1 Experiments", 50.0, 40.0, 150.0, 12.0, True)]
+    xs = (60.0, 130.0, 210.0, 300.0, 390.0, 470.0)
+    rows = [("layer name", "output size", "18-layer", "34-layer", "50-layer", "101-layer"),
+            ("conv1", "112x112", "7x7, 64", "7x7, 64", "7x7, 64", "7x7, 64"),
+            ("conv2_x", "56x56", "3x3, 64", "3x3, 64", "1x1, 256", "1x1, 256"),
+            ("conv3_x", "28x28", "3x3, 128", "3x3, 128", "1x1, 512", "1x1, 512"),
+            ("conv4_x", "14x14", "3x3, 256", "3x3, 256", "1x1, 1024", "1x1, 1024")]
+    # the table of the paper holds more than a hundred pieces; a small one is put right by another rule,
+    # which lays loose table pieces out again as one grid
+    rows += [("block%d" % k, "%dx%d" % (k, k), "3x3, %d" % k, "3x3, %d" % (2 * k), "1x1, %d" % (4 * k), "1x1, %d" % (8 * k))
+             for k in range(5, 31)]
+    rows += [("FLOPs", "", "1.8x10^9", "3.6x10^9", "3.8x10^9", "7.6x10^9")]
+    caption = [("Table 1. Architectures for ImageNet. Building blocks are shown in brackets, with the numbers of blocks stacked.",
+                50.0, 0.0, 545.0, 9.0)]
+    top = 70.0 if caption_below else 90.0
+    for i, row in enumerate(rows):
+        lines += [(cell, x, top + 10.0 * i, x + 5.0 * len(cell), 8.0) for x, cell in zip(xs, row) if cell]
+    y = top + 10.0 * len(rows) + 4.0 if caption_below else 72.0
+    lines += [(caption[0][0], 50.0, y, 545.0, 9.0)]
+    below = top + 10.0 * len(rows) + 40.0
+    lines += column(50.0, 287.0, below, 24, 10.0, 12.0, first="We argue that this optimization difficulty is unlikely to be caused by",
+                    last="which impact the reducing of the training error.")
+    lines += column(308.0, 545.0, below, 24, 10.0, 12.0, first="Residual Networks. Next we evaluate 18-layer and 34-layer residual nets.",
+                    last="and we manage to obtain accuracy gains from increased depth.")
+    return lines
+
+
+@pytest.mark.parametrize("caption_below", [True, False])
+def test_table_across_both_columns_is_read_row_by_row(caption_below):
+    index = index_from_lines([spanning_table_page(caption_below)])
+    assert index["documents"][0]["layout"]["two_column_pages"] == [1]
+    tables = [b for b in index["blocks"] if b["type"] == "table"]
+    assert len(tables) == 1, [b["text"][:60] for b in tables]
+    rows = [[cell.strip() for cell in row.split(" | ")] for row in tables[0]["text"].split("\n")]
+    assert rows[0] == ["layer name", "output size", "18-layer", "34-layer", "50-layer", "101-layer"]
+    assert rows[2] == ["conv2_x", "56x56", "3x3, 64", "3x3, 64", "1x1, 256", "1x1, 256"], "the row name stands with all its values"
+    assert rows[-1][0] == "FLOPs" and rows[-1][-1] == "7.6x10^9"
+    assert len(rows) == 32 and ["block17", "17x17", "3x3, 17", "3x3, 34", "1x1, 68", "1x1, 136"] in rows
+    caption = block_with(index, "Table 1. Architectures for ImageNet", "caption")
+    assert caption["label"] == "Table 1"
+    # the two columns under the table are still read one after the other
+    left = block_with(index, "We argue that this optimization difficulty")
+    right = block_with(index, "Residual Networks. Next we evaluate")
+    assert "Residual Networks" not in left["text"] and left["id"] < right["id"]
+
+
+def test_table_inside_one_column_of_a_two_column_page_is_left_alone():
+    """Keep: the caption of a table inside one column does not cross the gutter."""
+    lines = [("1 Experiments", 50.0, 40.0, 150.0, 12.0, True)]
+    lines += column(50.0, 287.0, 70.0, 20, 10.0, 12.0, last="as the comparison in the table below shows.")
+    y = 330.0
+    for i, row in enumerate((("", "plain", "ResNet"), ("18 layers", "27.94", "27.88"), ("34 layers", "28.54", "25.03"),
+                             ("50 layers", "24.70", "22.85"))):
+        lines += [(cell, x, y + 12.0 * i, x + 5.0 * len(cell), 9.0) for x, cell in zip((70.0, 150.0, 220.0), row) if cell]
+    lines += [("Table 2. Top-1 error on ImageNet validation.", 50.0, 384.0, 250.0, 9.0)]
+    lines += column(50.0, 287.0, 410.0, 20, 10.0, 12.0, last="than the plain network.")
+    lines += column(308.0, 545.0, 70.0, 50, 10.0, 12.0, first="Residual Networks. Next we evaluate 18-layer and 34-layer residual nets.",
+                    last="and we manage to obtain accuracy gains from increased depth.")
+    index = index_from_lines([lines])
+    table = [b for b in index["blocks"] if b["type"] == "table"]
+    assert len(table) == 1 and "34 layers | 28.54 | 25.03" in table[0]["text"]
+    assert "Residual" not in table[0]["text"]
+
+
+def test_caption_above_a_table_across_both_columns_does_not_swallow_the_table():
+    """A Chinese LaTeX paper (.tmp sample zh_cv, p.5): caption in plain type, a bold header row of five names
+    set close together right under it, all of it across both columns."""
+    lines = [(u"1 实验", 50.0, 40.0, 100.0, 12.0, True)]
+    lines += [(u"表1: 半合成测试集上的定量比较。最佳结果以粗体高亮显示。", 160.4, 66.5, 434.9, 10.0)]
+    header = ((u"方法", 143.5, 163.4), ("PSNR", 269.1, 300.8), ("SSIM", 312.8, 340.7), ("DSC", 354.0, 377.5), ("HD95 (mm)", 390.8, 451.8))
+    lines += [(text, x0, 80.0, x1, 10.0, True) for text, x0, x1 in header]
+    data = ((u"3D 插值", "22.45", "0.682", "0.714", "1.85"), (u"标准3D-MAE", "28.12", "0.815", "0.842", "0.92"),
+            (u"Dense-Unet (从头训练)", "29.88", "0.854", "0.865", "0.78"), (u"Dense-MAE (本文方法)", "32.45", "0.912", "0.905", "0.54"))
+    for i, row in enumerate(data):
+        y = 96.0 + 15.5 * i
+        lines += [(row[0], 143.5, y, 143.5 + 9.0 * len(row[0]), 10.0)]
+        lines += [(cell, x, y, x + 22.7, 10.0) for cell, x in zip(row[1:], (273.6, 315.4, 354.4, 412.4))]
+    zh = u"为了严格评估模型，我们将患者划分为训练集、验证集和测试集"
+    lines += [(zh, 49.7, 176.0 + 15.5 * i, 292.7, 10.0) for i in range(30)]
+    lines += [(zh, 309.8, 176.0 + 15.5 * i, 552.8, 10.0) for i in range(30)]
+    index = index_from_lines([lines], width=612.0, height=792.0)
+    caption = block_with(index, u"表1: 半合成", "caption")
+    assert caption["text"].endswith(u"显示。"), caption["text"][-40:]
+    table = [b for b in index["blocks"] if b["type"] == "table"]
+    assert len(table) == 1
+    rows = [[c.strip() for c in row.split(" | ")] for row in table[0]["text"].split("\n")]
+    assert rows[0] == [u"方法", "PSNR", "SSIM", "DSC", "HD95 (mm)"]
+    assert rows[2] == [u"标准3D-MAE", "28.12", "0.815", "0.842", "0.92"]
+
+
+# ----------------------------------------------------------------------------- a footer set above the margin band
+
+def pages_with_footer(repeat_on):
+    pages = []
+    for number in range(1, 7):
+        lines = [("1 Method" if number == 1 else "Section text continues", 54.0, 60.0, 200.0, 12.0, number == 1)]
+        lines += column(54.0, 558.0, 90.0, 40, 10.0, 15.0, first="Page %d opens with a sentence of its own about the method." % number,
+                        last="and this closes the paragraph of page %d." % number)
+        if number in repeat_on:
+            # at 0.895 of the page height: above the band of 0.915 where footers are looked for first
+            lines += [("ACM Trans. Graph., Vol. 42, No. 4, Article 1. Publication date: August 2023.", 54.0, 708.8, 320.0, 7.0)]
+        pages.append(lines)
+    return pages
+
+
+def test_footer_that_repeats_at_one_height_is_dropped_though_it_stands_above_the_margin_band():
+    """arXiv:2308.04079 (ACM layout): the journal line stood on every page as a paragraph of the paper."""
+    index = index_from_lines(pages_with_footer(range(1, 7)), width=612.0, height=792.0)
+    assert not [b for b in index["blocks"] if "ACM Trans. Graph." in b["text"]]
+    assert block_with(index, "Page 4 opens with a sentence")["type"] == "para"
+
+
+def test_line_low_on_two_pages_only_is_text():
+    """Keep: the last line of a column is in the same band; it stays unless it repeats on half of the pages."""
+    index = index_from_lines(pages_with_footer([2, 5]), width=612.0, height=792.0)
+    assert len([b for b in index["blocks"] if "ACM Trans. Graph." in b["text"]]) == 2
+
+
+# ============================================================================= from the helper readers' reports
+# (docs/reports/oss-notes/S1-paper-notes.md and S2-skill-authoring.md)
+
+def draft_of(case):
+    with open(os.path.join(case.an, "draft.json"), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def test_card_that_rests_on_the_abstract_alone_is_warned_about(ready_case):
+    """A card whose every anchor points into the abstract was written from the abstract."""
+    draft = draft_of(ready_case)
+    index = ready_case.index()
+    in_abstract = set(s["id"] for s in index["sections"] if s["kind"] == "abstract")
+    abstract = [b for b in index["blocks"] if b["sec"] in in_abstract and b["type"] in ("abstract", "para")][0]
+    tag = "[@%s]" % abstract["id"]
+    draft["notes"]["card"] = {
+        "research_question": u"研究钴催化剂的粒径效应 " + tag, "data_materials": u"三种催化剂 " + tag,
+        "methods": u"固定床评价 " + tag, "key_conditions": u"费托合成条件 " + tag,
+        "main_findings": [u"存在最优粒径 " + tag], "conclusions": u"粒径影响转化率 " + tag,
+        "limitations": [u"【读者推断】只有摘要层面的信息 " + tag], "preconditions": [u"氧化铝载体 " + tag]}
+    ready_case.draft(draft)
+    code, out = ready_case.run("check")
+    assert "card_abstract_only" in out and u"全部出自摘要" in out
+
+
+def test_card_that_cites_the_body_is_not_warned_about(ready_case):
+    code, out = ready_case.run("check")
+    assert "card_abstract_only" not in out and "findings_without_numbers" not in out
+    assert "term_not_in_source" not in out and "searched_other_script" not in out
+
+
+def test_findings_without_any_number_are_warned_about_when_their_evidence_has_numbers(ready_case):
+    draft = draft_of(ready_case)
+    t = ready_case.sentence_tag
+    draft["notes"]["card"]["main_findings"] = [u"小粒径催化剂的转化率最高 " + t("highest CO conversion"),
+                                               u"温度降低时转化率明显下降 " + t("dropped to 61.3%")]
+    ready_case.draft(draft)
+    code, out = ready_case.run("check")
+    assert "findings_without_numbers" in out and "87.5%" in out
+    assert code == 0, "a warning: the statements are true, they are only not usable for a comparison"
+
+
+def test_knowledge_point_whose_wording_the_paper_never_uses_is_warned_about(ready_case):
+    draft = draft_of(ready_case)
+    t = ready_case.sentence_tag
+    draft["notes"]["knowledge_points"].append(
+        {"term": u"克努森扩散", "aliases": ["Knudsen diffusion"], "type": "concept",
+         "statement": u"孔内扩散的一种机制 " + t("converts synthesis gas")})
+    ready_case.draft(draft)
+    code, out = ready_case.run("check")
+    assert "term_not_in_source" in out and u"克努森扩散" in out
+
+
+def test_translated_term_with_the_papers_wording_among_its_aliases_is_fine(ready_case):
+    """The first knowledge point of the fixture is a Chinese term for an English paper, with 'FTS' and
+    'Fischer-Tropsch synthesis' as aliases: that is how a translated term should be written."""
+    code, out = ready_case.run("check")
+    assert "term_not_in_source" not in out
+
+
+def test_term_that_paraphrases_the_paper_word_by_word_is_fine():
+    """The bundled example: alias 'mass transfer limitation' for a paper that says 'limited by mass transfer'."""
+    import an_verify
+
+    index = {"blocks": [{"type": "para", "text": "The plateau indicates that the reaction is no longer limited by mass transfer."},
+                        {"type": "para", "text": u"传质限制在高转速下消失，产率不再随搅拌速度变化。"}]}
+    assert an_verify._in_paper("mass transfer limitation", index)
+    assert an_verify._in_paper("Mass-Transfer", index)
+    assert an_verify._in_paper(u"传质限制的消失", index)
+    assert not an_verify._in_paper("Knudsen diffusion", index)
+    assert not an_verify._in_paper(u"克努森扩散", index)
+
+
+def test_not_reported_searched_only_in_another_script_is_warned_about(ready_case):
+    """The paper of the fixture is English: Chinese search words cannot hit, so zero hits prove nothing."""
+    draft = draft_of(ready_case)
+    draft["missing"] = [{"field": "funding", "kind": "not_reported", "note": u"全文未见资助说明", "searched": [u"资助", u"基金"]}]
+    ready_case.draft(draft)
+    code, out = ready_case.run("check")
+    assert "searched_other_script" in out and u"用论文的语言再 find 一次" in out
+
+
+def test_not_reported_searched_in_the_papers_language_is_not_warned_about(ready_case):
+    code, out = ready_case.run("check")           # the fixture searches 'funding' and 'grant'
+    assert "searched_other_script" not in out
+
+
+def test_unknown_directive_lists_the_directives_instead_of_pointing_at_a_file(ready_case):
+    draft = draft_of(ready_case)
+    draft["contract"]["evidence"] = "@evidences"
+    ready_case.draft(draft)
+    code, out = ready_case.run("check")
+    assert "directive_unknown" in out and "@evidence" in out and "@notes.sections" in out
+    assert "SKILL.md" not in out.split("directive_unknown", 1)[1].split("\n", 1)[0]
+
+
+def test_prepare_says_what_to_do_when_no_section_was_recognised(make_case):
+    paper = "Cobalt particles of 9 nm give the highest conversion, 87.5% at 513 K.\n\nThe run lasted 120 h.\n"
+    case = make_case(paper=paper, paper_name="paper.txt")
+    code, out = case.run("prepare")
+    assert code == 0
+    nxt = out.split("===== NEXT =====", 1)[1]
+    assert u"目录里没有 [body] 章节" in nxt and "cannot_determine" in nxt
+
+
+def test_crash_of_check_tells_the_model_to_go_on(make_case, monkeypatch, capsys):
+    import anchornote
+
+    case = make_case()
+    assert case.run("prepare")[0] == 0
+
+    def boom(args):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(anchornote, "cmd_check", boom, raising=False)
+    parser = anchornote.build_parser()
+    monkeypatch.setattr(anchornote, "build_parser", lambda: _with_func(parser, "check", boom))
+    code = anchornote.main(["check", "--work", case.work])
+    out = capsys.readouterr().out
+    assert code == 2 and "ERROR in check" in out
+    assert u"跳过 check" in out and "finalize" in out
+    assert case.result()["status"] == "partial", "the early result is still there: nothing was overwritten"
+
+
+def _with_func(parser, command, func):
+    """The parser of the command line with one subcommand bound to another function."""
+    class Wrapped(object):
+        def parse_args(self, argv=None):
+            args = parser.parse_args(argv)
+            if args.command == command:
+                args.func = func
+            return args
+
+        def print_help(self):
+            parser.print_help()
+    return Wrapped()
+
+
+def test_skill_md_first_step_is_a_command_that_can_be_copied():
+    root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "submission")
+    text = open(os.path.join(root, "SKILL.md"), encoding="utf-8").read()
+    assert "python3 /skills/weekly-skill/scripts/anchornote.py prepare" in text
+    assert "SK/scripts" not in text, "no placeholder the model would have to replace"
+    for word in ("===== NEXT =====", "CHECK PASSED", "FINALIZE: status="):
+        assert word in text, "the step names what its command prints when it is done: " + word
+
+
+# ----------------------------------------------------------------------------- hyphens at line ends
+
+def test_hyphen_at_a_line_end_is_kept_when_the_paper_writes_the_word_with_it():
+    """The judge of the Latin pages counted 22 words such as 'selfattention' on 15 pages: the hyphen of a
+    compound that happens to stand at a line end was dropped like the hyphen of a divided word."""
+    import an_formats
+
+    an_formats.learn_words(["The self-attention mechanism is efficient.", "We need more information about it.",
+                            "A long-range dependency is hard to model."])
+    assert an_formats.join_lines(["with the canonical self-", "attention of the encoder"]) == "with the canonical self-attention of the encoder"
+    assert an_formats.join_lines(["this gives more infor-", "mation to the decoder"]) == "this gives more information to the decoder"
+    assert an_formats.join_lines(["captures the long-", "range dependency well"]) == "captures the long-range dependency well"
+    # a word the paper writes both ways is joined as before: the plain form wins
+    an_formats.learn_words(["A non-linear layer.", "The nonlinear layer."])
+    assert an_formats.join_lines(["after the non-", "linear layer"]) == "after the nonlinear layer"
+    an_formats.learn_words([])
+    assert an_formats.join_lines(["with the canonical self-", "attention"]) == "with the canonical selfattention", \
+        "nothing learned: the old rule"
+
+
+def test_compound_cut_at_a_line_end_reads_as_the_paper_writes_it():
+    lines = [("1 Method", 54.0, 60.0, 150.0, 12.0, True),
+             ("The canonical self-attention is defined on tuple inputs, and its cost is quadratic in the", 54.0, 80.0, 558.0, 10.0),
+             ("length of the sequence. To reduce it, we replace the canonical self-", 54.0, 92.0, 558.0, 10.0),
+             ("attention by a sparse variant that keeps the dominant queries only.", 54.0, 104.0, 400.0, 10.0)]
+    index = index_from_lines([lines], width=612.0, height=792.0)
+    paragraph = block_with(index, "The canonical self-attention is defined")
+    assert "replace the canonical self-attention by a sparse variant" in paragraph["text"]
+
+
+# ----------------------------------------------------------------------------- three findings on the Chinese pages
+
+def test_table_whose_last_column_names_equations_is_a_table():
+    """arXiv:2206.07697 p.17: 'Tensor | Shapes | Equation' with (8), (10), (11) in the last column was an
+    equation block labelled Eq. (10)."""
+    lines = [("1 Tensor shapes", 108.0, 60.0, 220.0, 12.0, True),
+             ("A glossary of the shapes of the various tensors in the architecture is given below for reference.", 108.0, 80.0, 504.0, 10.0)]
+    rows = (("Tensor", "Shapes", "Equation"), ("h(t) i,kl2m2", "[N_atoms, N_channels, (l_max + 1)^2]", "(8)"),
+            ("R(t) kl1l2l3(rji)", "[N_edges, N_channels, N_basis]", "(8)"), ("A(t) i,kl3m3", "[N_atoms, N_channels, (l_max + 1)^2]", "(8)"),
+            ("B(t) i,nkLM", "[N_atoms, N_channels, N_path, (2 x L + 1)]", "(10)"), ("W zikL,n", "[N_channels, N_elements, N_path]", "(10)"),
+            ("m(t) i,kLM", "[N_atoms, N_channels, (L + 1)^2]", "(11)"))
+    for i, row in enumerate(rows):
+        y = 104.0 + 13.0 * i
+        lines += [(row[0], 150.0, y, 150.0 + 5.0 * len(row[0]), 10.0), (row[1], 250.0, y, 250.0 + 4.6 * len(row[1]), 10.0),
+                  (row[2], 440.0, y, 440.0 + 5.0 * len(row[2]), 10.0)]
+    lines += column(108.0, 504.0, 210.0, 6, 10.0, 11.0, last="The shapes are the same for every layer.")
+    index = index_from_lines([lines], width=612.0, height=792.0)
+    assert not [b for b in index["blocks"] if b["type"] == "equation"]
+    table = [b for b in index["blocks"] if b["type"] == "table"]
+    assert len(table) == 1 and "Tensor | Shapes | Equation" in table[0]["text"]
+    assert "m(t) i,kLM | [N_atoms, N_channels, (L + 1)^2] | (11)" in table[0]["text"]
+
+
+def test_block_of_several_numbered_formulas_says_so_in_its_label():
+    """A Chinese physics article (.tmp sample zh_optics, p.3): equations (4) to (8) set as one aligned group
+    carried the label of one of them."""
+    lines = [("1 Model", 72.0, 60.0, 150.0, 12.0, True)]
+    lines += column(72.0, 523.0, 80.0, 4, 10.0, 12.0, last="The amplitudes obey the following equations:")
+    for i, number in enumerate(("4", "5", "6")):
+        y = 140.0 + 22.0 * i
+        lines += [(u"∂a%s/∂t = −γ a%s + g b%s" % (number, number, number), 230.0, y, 360.0, 10.0),
+                  ("(%s)" % number, 505.0, y, 523.0, 10.0)]
+    lines += column(72.0, 523.0, 220.0, 4, 10.0, 12.0, first="Here g is the coupling constant of the probe field.",
+                    last="The decay rate is the same for all three levels.")
+    index = index_from_lines([lines])
+    equations = [b for b in index["blocks"] if b["type"] == "equation"]
+    assert equations and all(b["label"] for b in equations)
+    labels = [b["label"] for b in equations]
+    assert labels in (["Eq. (4)-(6)"], ["Eq. (4)", "Eq. (5)", "Eq. (6)"]), labels
+
+
+def test_list_item_goes_on_after_a_full_stop_at_its_hanging_indent():
+    """A Chinese LaTeX paper (.tmp sample zh_cv, p.2): the second sentence of item 4 stood as a paragraph."""
+    zh1 = u"验证了无监督预训练的有效性：实验表明，该模型通"
+    lines = [(u"1 介绍", 49.7, 30.0, 100.0, 12.0, True),
+             (u"3. 引入了解剖一致性约束：我们在预训练阶段引入了边缘", 49.7, 57.9, 292.7, 10.0),
+             (u"损失函数，确保恢复的血管在解剖学上是合理的。", 62.4, 74.2, 250.0, 10.0),
+             (u"4. " + zh1, 49.7, 145.8, 292.7, 10.0),
+             (u"过在健康血管片段上进行自监督学习（未接触任何钙", 62.4, 162.2, 292.7, 10.0),
+             (u"化数据），成功学会了正常管腔应该是什么样子。", 62.4, 177.7, 299.1, 10.0),
+             (u"这种先验知识使得模型在面对严重钙化伪影", 62.4, 193.2, 292.6, 10.0),
+             (u"时，能够准确修复血管管腔。", 62.4, 208.8, 200.0, 10.0),
+             (u"以下是相关工作章节的内容，保持了术语的准确性和连贯性。", 42.5, 252.1, 292.7, 10.0)]
+    index = index_from_lines([lines], width=612.0, height=792.0)
+    item = block_with(index, zh1)
+    assert item["type"] == "list"
+    assert item["text"].endswith(u"能够准确修复血管管腔。"), item["text"][-30:]
+    third = block_with(index, u"引入了解剖一致性约束")
+    assert third["id"] != item["id"], "the item before stays its own block"
+    assert block_with(index, u"以下是相关工作")["id"] != item["id"], "the paragraph at the column edge is not part of the item"
+
+
+# ============================================================================= found by the judges in their second pass
+# (docs/reports/page-judges/V1-round2.md, V2-round2.md)
+
+def test_column_that_starts_one_row_higher_than_the_other_keeps_its_first_row():
+    """arXiv:2308.04079 p.6: the left column opens with a figure, so the right column starts higher. Its
+    first row, a full row of running text, was taken for a leftover of full-width text and read first:
+    the paragraph that ends page 5 then took it in ('every N = 3000 number of tiles they overlap ...')."""
+    one = [("3D Gaussians", 51.0, 40.0, 200.0, 14.0, True), ("1 Optimization", 51.0, 60.0, 160.0, 11.0, True)]
+    one += column(51.0, 294.0, 80.0, 50, 9.0, 11.0, last="as described in the next section.")
+    one += column(317.0, 560.0, 80.0, 50, 9.0, 11.0, first="In the first case we detect and treat the need for increasing the volume.",
+                  last="An effective way to moderate the increase is to set the value close to zero every 3000")
+    one[-1] = (one[-1][0], 317.0, one[-1][2], 560.0, 9.0)
+    two = [("Clone", 80.0, 95.0, 100.0, 7.0), ("Optimization", 130.0, 95.0, 170.0, 7.0), ("Continues", 200.0, 95.0, 232.0, 7.0),
+           ("Split", 80.0, 120.0, 96.0, 7.0), ("Optimization", 130.0, 120.0, 170.0, 7.0), ("Continues", 200.0, 120.0, 232.0, 7.0),
+           ("Fig. 4. Our adaptive densification scheme. Top row: when small-scale", 51.0, 150.0, 294.0, 8.0),
+           ("geometry is insufficiently covered we clone the respective Gaussian.", 51.0, 160.0, 280.0, 8.0)]
+    two += column(51.0, 294.0, 185.0, 12, 9.0, 11.0, first="iterations. The optimization then increases the value where this is needed,",
+                  last="for distant or large Gaussians.")
+    two += column(51.0, 294.0, 185.0 + 12 * 11.0 + 6.0, 26, 9.0, 11.0, first="   Our method starts by splitting the screen into tiles of equal size,",
+                  last="and we instantiate each Gaussian according to the")
+    two[-1] = (two[-1][0], 51.0, two[-1][2], 294.0, 9.0)
+    two[-26] = (two[-26][0].strip(), 60.0, two[-26][2], 294.0, 9.0)       # first-line indent of the second paragraph
+    two += [("number of tiles they overlap and assign each instance a key that", 317.0, 84.0, 560.0, 9.0)]
+    two += column(317.0, 560.0, 95.0, 48, 9.0, 11.0, first="combines view space depth and tile ID. We then sort Gaussians based",
+                  last="which we will describe in the following.")
+    index = index_from_lines([one, two], width=612.0, height=792.0)
+    first = block_with(index, "An effective way to moderate the increase")
+    assert "close to zero every 3000 iterations. The optimization then increases" in first["text"]
+    assert first["text"].endswith("for distant or large Gaussians.") and "number of tiles" not in first["text"]
+    second = block_with(index, "Our method starts by splitting the screen")
+    assert "according to the number of tiles they overlap and assign each instance a key that combines view space depth" in second["text"]
+    assert second["id"] != first["id"]
+
+
+def test_short_last_row_of_full_width_text_above_the_columns_is_still_full_width():
+    """Keep: the last, short row of an abstract set across the page belongs to the abstract."""
+    lines = [("A two-column paper with a full-width abstract", 51.0, 40.0, 400.0, 14.0, True)]
+    lines += [("Abstract. We study a simple model and report three results on its behaviour in the limit of large", 51.0, 70.0, 560.0, 9.0),
+              ("systems, with a comparison against two earlier models from the literature on the same data and the", 51.0, 81.0, 560.0, 9.0),
+              ("same budget.", 51.0, 92.0, 110.0, 9.0)]
+    lines += column(51.0, 294.0, 120.0, 50, 9.0, 11.0, first="The first section introduces the model and its assumptions.",
+                    last="as described in the next section.")
+    lines += column(317.0, 560.0, 120.0, 50, 9.0, 11.0, first="The second column continues with the related work of the field.",
+                    last="which closes the section.")
+    index = index_from_lines([lines], width=612.0, height=792.0)
+    abstract = block_with(index, "Abstract. We study a simple model")
+    assert abstract["text"].endswith("same budget."), abstract["text"][-60:]
+
+
+def test_last_row_of_a_full_width_caption_stays_with_it_though_it_reaches_the_column_edge():
+    """arXiv:2403.03206 p.5, Figure 2: the last row of a caption set across both columns ends where the left
+    column ends. It is the last row of the caption, not the first row of the column."""
+    lines = [("1 Architecture", 55.0, 40.0, 200.0, 12.0, True)]
+    lines += [("Figure 2. Our model architecture. Concatenation is indicated by a circle and element-wise multiplication by a star. The norm for Q and K", 55.0, 300.0, 541.0, 9.0),
+              ("can be added to stabilize training runs. Best viewed zoomed in.", 55.0, 311.0, 290.0, 9.0)]
+    lines += column(55.0, 291.0, 335.0, 30, 10.0, 12.0, first="Since text and image embeddings are conceptually quite different, we use",
+                    last="yet take the other one into account.")
+    lines += column(307.0, 543.0, 335.0, 30, 10.0, 12.0, first="For our scaling experiments, we parameterize the size of the model",
+                    last="equal to the depth of the model.")
+    index = index_from_lines([lines], width=612.0, height=792.0)
+    caption = block_with(index, "Figure 2. Our model architecture", "caption")
+    assert caption["text"].endswith("Best viewed zoomed in."), caption["text"][-70:]
+
+
+def test_line_that_is_mostly_subscripts_is_body_text_for_the_paragraph_it_continues():
+    """arXiv:2206.07697 p.16: a row of the algorithm's caption holds so many subscripts that its dominant
+    glyph size is that of the subscripts. It was held to be small type, the rest of its sentence was
+    passed over, and a formula fragment further down was joined to it instead."""
+    lines = [("1 Loop tensor contractions", 108.0, 60.0, 300.0, 12.0, True)]
+    lines += column(108.0, 504.0, 80.0, 4, 10.0, 11.0, last="We give here a brief reminder of the shapes.")
+    row = {"text": "of size [Ncoupling] x [(lmax + 1)2], and weights W of size [Nelements, Nchannels, Ncoupling] for",
+           "x0": 108.0, "y0": 140.0, "x1": 504.0, "y1": 147.0, "size": 7.0, "smax": 10.0, "bold": False, "blk": -1}
+    after = column(108.0, 504.0, 148.0, 3, 10.0, 11.0, first="a given correlation order. The highest symmetry order of the features is fixed,",
+                   last="and in practice we vectorize over all values.")
+    code = [("i,l1m1,...,lv-1mv-1 <- c i,l1m1,...,lvmv A i,klvmv lvmv", 145.0, 200.0, 400.0, 7.0)]
+    index = _index_with_raw_lines([lines, [row], after, code])
+    paragraph = block_with(index, "of size [Ncoupling]")
+    assert "Ncoupling] for a given correlation order. The highest symmetry order" in paragraph["text"]
+    assert "<- c i,l1m1" not in paragraph["text"]
+
+
+def _index_with_raw_lines(groups):
+    """Like index_from_lines for one page, but a group may hold ready-made line records (with their own smax)."""
+    import an_index
+
+    lines = []
+    for group in groups:
+        for item in ([group] if isinstance(group, dict) else group):
+            if isinstance(item, dict):
+                lines.append(item)
+            else:
+                lines.append({"text": item[0], "x0": item[1], "y0": item[2], "x1": item[3], "y1": item[2] + item[4],
+                              "size": item[4], "smax": item[4], "bold": bool(item[5]) if len(item) > 5 else False, "blk": -1})
+    page = {"page": 1, "width": 612.0, "height": 792.0, "images": 0, "ocr": False, "lines": lines}
+    doc = {"file": "paper.pdf", "kind": "pdf", "extractor": "lines", "sha256": "0" * 64, "bytes": 1, "pages": [page],
+           "units": None, "page_count": 1, "paged": True, "geometry": True, "bold_info": True,
+           "meta": {"title": None, "author": None, "toc": []}, "diag": {}}
+    return an_index.build_index([doc])

@@ -14,7 +14,7 @@ import tempfile
 import time
 import unicodedata
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 # The name in the frontmatter of SKILL.md. The contest installs the Skill in a folder called weekly-skill,
 # and the Agent Skills specification asks the name to match the folder (docs/specification: 'Must match
 # the parent directory name'). The product is AnchorNote; its repository is paper-structured-notes.
@@ -254,13 +254,17 @@ def loads_tolerant(text):
     for cand, extra in attempts:
         try:
             # strict=False accepts raw line breaks and tabs inside strings
-            return json.loads(cand, strict=False), repairs + sorted(extra), None
+            twice = []
+            obj = json.loads(cand, strict=False, object_pairs_hook=_keep_duplicates(twice))
+            return obj, repairs + sorted(extra) + twice, None
         except ValueError as exc:
             last_error = exc
     quoted, done = _clean_json(stripped, fix_quotes=True)
     if "escaped quotes inside a string" in done:
         try:
-            return json.loads(quoted, strict=False), repairs + sorted(done), None
+            twice = []
+            obj = json.loads(quoted, strict=False, object_pairs_hook=_keep_duplicates(twice))
+            return obj, repairs + sorted(done) + twice, None
         except ValueError:
             pass
     msg = str(last_error)
@@ -273,6 +277,31 @@ def loads_tolerant(text):
             lo = max(0, col - 60)
             msg += " | near: " + excerpt[lo:col + 60].strip()
     return None, repairs, msg
+
+
+def _keep_duplicates(report):
+    """A hook for json.loads that does not lose what stands under a key written twice.
+
+    JSON keeps the last value of a repeated key without a word, so a section with two "points"
+    lists lost the first. Two lists are joined, two objects merged; otherwise the last value stays
+    and `report` says that the earlier one was dropped.
+    """
+    def hook(pairs):
+        obj = {}
+        for key, value in pairs:
+            if key not in obj:
+                obj[key] = value
+            elif isinstance(obj[key], list) and isinstance(value, list):
+                obj[key] = obj[key] + value
+                report.append(u'merged the two lists under the duplicate key "%s"' % key)
+            elif isinstance(obj[key], dict) and isinstance(value, dict):
+                obj[key].update(value)
+                report.append(u'merged the two objects under the duplicate key "%s"' % key)
+            else:
+                obj[key] = value
+                report.append(u'duplicate key "%s": the last value is kept, the earlier one is dropped' % key)
+        return obj
+    return hook
 
 
 def read_json(path):

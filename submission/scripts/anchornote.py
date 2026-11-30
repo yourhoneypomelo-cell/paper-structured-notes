@@ -373,6 +373,13 @@ def cmd_prepare(args):
         out.add("论文没有可读文本。不要编造内容：在 %s 的 missing 里逐个声明合同字段（kind=material_missing 或" % paths.an(DRAFT_NAME))
         out.add("cannot_determine，note 写原因），然后运行 %s 和 %s。" % (cmdline("check"), cmdline("finalize")))
     else:
+        pending = [d for d in index["documents"] if (d["diag"].get("pages_pending") or [])]
+        if pending:
+            # (the warning above names the pages; without this line NEXT sent the model on to `show`)
+            out.add(u"0. 还有页没读完（见上面的 warning）：先再运行一次 %s ，它从断点继续；提示消失后再往下做。" % cmdline("prepare"))
+        if not any(s["kind"] == "body" for s in index["sections"]):
+            out.add(u"   目录里没有 [body] 章节（没识别出标题）：笔记按页或按出现顺序组织，并在 missing 里声明 "
+                    u"{\"field\": \"sections\", \"kind\": \"cannot_determine\", \"note\": \"未识别出章节标题\"}。")
         out.add("1. 读原文：%s    （重复执行直到出现 END，约 %d 次）" % (cmdline("show"), chunks))
         if stats["est_tokens"] > 60000:
             out.add("   长文：先 %s 通读要点，再对要引用的章节用 show --section S# 精读。" % cmdline("show --skim"))
@@ -630,6 +637,11 @@ def _report_summary(out, report):
             "to a neighbouring sentence), %d failed" % (
                 stats["refs"], stats["refs_bad"], len(report["_book"].entries), stats["numbers_checked"],
                 stats["numbers_ok"], stats["numbers_extended"], stats["numbers_failed"]))
+    if stats.get("support_judged") or stats.get("support_unjudged"):
+        # how many statements could be compared with the blocks they cite, word for word; the rest hold
+        # too little that the paper also holds (a note in another language than the paper, a short phrase)
+        out.add("support: %d judged, %d weak, %d not judgeable (words of each statement against the blocks it cites; "
+                "meaning is not checked)" % (stats["support_judged"], stats["support_weak"], stats["support_unjudged"]))
     align = report["alignment"]
     out.add("sections: %d noted of %d main; missing %s; order %s | card fields %d/8 | knowledge points %d" % (
         len(align["noted"]), len(align["expected"]), ", ".join(align["missing"]) or "none",
@@ -928,6 +940,10 @@ def main(argv=None):
         if args.command in ("prepare", "finalize"):
             _emergency_result(args, args.command, exc)
             print("A result.json with status=failed was written so the run leaves an honest record.")
+            print(u"下一步：原样重试这条命令一次；仍失败就如实汇报，不要自己拼 result.json。")
+        else:
+            # check, show and find change nothing on disk: the early result and the draft are still there
+            print(u"下一步：原样重试一次；仍失败就跳过 %s，继续后面的步骤，最后照常运行 finalize。" % args.command)
         return 2
 
 

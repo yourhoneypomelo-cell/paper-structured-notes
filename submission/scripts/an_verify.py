@@ -9,11 +9,13 @@ Standard library only.
 """
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 from collections import OrderedDict
 
 from an_common import cjk_ratio, is_blank, is_placeholder, norm_match
+from an_draft import DIRECTIVES  # noqa: E402
 from an_draft import (CARD_FIELDS, MAPPABLE, MISSING_KINDS, TAG_GROUP, directive_of, envelope_directive,
                       is_directive, left_out_by_map, normalize_kind, parse_tag_group, resolve_section_ref,
                       strip_tags, walk_strings)
@@ -226,6 +228,48 @@ def choose_sentences(block, segment):
     return sorted(chosen), "auto"
 
 
+# a number that decides a finding: a percentage, a decimal, or a figure with a sign of comparison
+_DECISIVE = re.compile(u"\\d+(?:\\.\\d+)?\\s?%|\\d+\\.\\d+|[<>≤≥±]\\s?\\d+(?:\\.\\d+)?")
+_PAPER_TEXT = {}
+
+
+def _paper_text(index):
+    """The readable text of the paper in the form used to compare wording, built once per index."""
+    key = id(index)
+    if key not in _PAPER_TEXT:
+        _PAPER_TEXT.clear()
+        text = norm_match(" ".join(b["text"] for b in index["blocks"] if b["type"] in READABLE_TYPES))
+        _PAPER_TEXT[key] = (text, re.sub(r"[\s\-_]+", "", text))
+    return _PAPER_TEXT[key]
+
+
+def _paper_cjk(index):
+    return cjk_ratio(_paper_text(index)[0][:20000])
+
+
+def _in_paper(name, index):
+    """Whether the paper writes this term: as a whole, or word by word.
+
+    Lenient on purpose, because a warning costs the model a round: 'mass transfer limitation' counts as
+    written by a paper that says 'no longer limited by mass transfer' (every word occurs, by its first
+    five letters), and a Chinese term counts when most of its character pairs occur. What is left are
+    terms with a word the paper does not hold at all.
+    """
+    plain = norm_match(str(name))
+    wanted = re.sub(r"[\s\-_]+", "", plain)
+    if len(wanted) < 2:
+        return True
+    text, squeezed = _paper_text(index)
+    if wanted in squeezed or (wanted.endswith("s") and wanted[:-1] in squeezed):
+        return True
+    han = [ch for ch in wanted if u"\u4e00" <= ch <= u"\u9fff"]
+    if len(han) >= 0.5 * len(wanted):
+        pairs = [wanted[i:i + 2] for i in range(len(wanted) - 1)]
+        return bool(pairs) and sum(1 for pair in pairs if pair in squeezed) >= 0.6 * len(pairs)
+    words = [w for w in re.findall(r"[a-z0-9]+", plain) if len(w) >= 3]
+    return bool(words) and all(w[:5] in text for w in words)
+
+
 class EvidenceBook(object):
     """Evidence entries in order of first use; one entry per block and sentence set."""
 
@@ -343,6 +387,105 @@ class EvidenceBook(object):
         return rows
 
 
+# ----------------------------------------------------------------------------- does the cited block hold the statement?
+
+_SUPPORT_STOP = set("""a an the of and or to in on at by for with from as is are was were be been it its this that these
+those we our their not no but if than so such can may will has have had also only both each all any some more most
+very about after before between through within while where when which over under into using used use based via per
+et al etc vs fig figure table section eq paper study work result results method methods show shows shown data model
+models respectively however thus""".split())
+_SUPPORT_RUN = re.compile(r"[A-Za-z0-9]+(?:[-_/.+'][A-Za-z0-9]+)*")
+_SUPPORT_NUM = re.compile(r"(?<![A-Za-z_\d.])\d+(?:\.\d+)?(?!\d|\.\d)")
+_SUPPORT_GREEK = re.compile(u"[\u0391-\u03a9\u03b1-\u03c9\u00c5]")
+_SUPPORT_CJK = re.compile(u"[\u3400-\u4dbf\u4e00-\u9fff]{2,}")
+_SUPPORT_TYPES = ("abstract", "para", "list", "caption", "table", "equation", "footnote", "code", "figtext")
+_LABEL = re.compile(u"^\\s*【[^】]{1,12}】")
+
+
+def support_features(text, strict=False):
+    """What a statement and a block can share whatever language each is written in, as a set of tokens.
+
+    Numbers by value ('n:3.5'), Latin words and acronyms in lower case without a plural s ('w:mace'),
+    Greek letters ('g:η') and, for text in Chinese, every pair of neighbouring characters ('c:误差').
+    Words that say nothing are left out; `strict` (the side of the statement) also leaves out the
+    whole numbers up to 12, which count things and name sections.
+    """
+    text = unicodedata.normalize("NFKC", text or "")
+    text = re.sub(u"[\u2010-\u2015\u2212]", "-", text)
+    text = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", text)
+    out = set()
+    for num in _SUPPORT_NUM.findall(text):
+        if strict and "." not in num and int(num) <= 12:
+            continue
+        out.add("n:" + (num.rstrip("0").rstrip(".") if "." in num else str(int(num))))
+    for run in _SUPPORT_RUN.findall(text):
+        for part in re.split(r"[-_/.+']", run):
+            low = part.lower()
+            if not re.search("[A-Za-z]", part) or low in _SUPPORT_STOP or len(part) < 2 \
+                    or (len(part) == 2 and part.islower()):
+                continue
+            if len(low) > 3 and low.endswith("s") and not low.endswith("ss"):
+                low = low[:-1]
+            out.add("w:" + low)
+    out.update("g:" + ch for ch in _SUPPORT_GREEK.findall(text))
+    for run in _SUPPORT_CJK.findall(text):
+        out.update("c:" + run[i:i + 2] for i in range(len(run) - 1))
+    return out
+
+
+class Support(object):
+    """Whether the blocks a statement cites hold what the statement names.
+
+    Only features that occur somewhere in the paper count, so a note in Chinese on a paper in English
+    is judged by the Latin words, numbers and symbols it keeps, and a translated term is ignored. A
+    feature weighs more the fewer blocks hold it. `check` returns a finding when the statement has two
+    such features or more, the cited blocks hold a tenth of their weight at most, and some other
+    block holds half or more; otherwise None. `judgeable` says whether there was enough to compare.
+    """
+
+    def __init__(self, index):
+        self.feats = OrderedDict()
+        self.skip = set()
+        for block in index.get("blocks") or []:
+            if block.get("type") in _SUPPORT_TYPES:
+                self.feats[block["id"]] = support_features(block.get("text") or "")
+            if block.get("type") == "equation" or block.get("ocr"):
+                self.skip.add(block["id"])  # the text of a formula or of a scanned page is not reliable
+        self.df = {}
+        for feats in self.feats.values():
+            for token in feats:
+                self.df[token] = self.df.get(token, 0) + 1
+
+    def weights(self, statement):
+        count = float(len(self.feats))
+        return dict((token, math.log(1.0 + count / self.df[token]))
+                    for token in support_features(statement, strict=True) if self.df.get(token))
+
+    def judgeable(self, statement, cited):
+        return len(self.weights(statement)) >= 2 and not any(block in self.skip for block in cited)
+
+    def check(self, statement, cited):
+        weight = self.weights(statement)
+        if len(weight) < 2 or any(block in self.skip for block in cited):
+            return None
+        total = sum(weight.values())
+        held = set()
+        for block in cited:
+            held |= self.feats.get(block, set())
+        in_cited = sum(w for token, w in weight.items() if token in held) / total
+        best, where = 0.0, None
+        for block, feats in self.feats.items():
+            if block in cited:
+                continue
+            share = sum(w for token, w in weight.items() if token in feats) / total
+            if share > best:
+                best, where = share, block
+        if in_cited <= 0.10 and best >= 0.50:
+            return {"in_cited": round(in_cited, 2), "better_block": where, "better_share": round(best, 2),
+                    "tokens": sorted(weight, key=lambda token: -weight[token])}
+        return None
+
+
 def _issue(code, path, message, hint=None):
     out = OrderedDict([("code", code), ("path", path), ("message", message)])
     if hint:
@@ -445,7 +588,8 @@ def verify(draft, index, case, shown=None):
     renders = {}
     stats = {"strings": 0, "tag_groups": 0, "refs": 0, "refs_bad": 0, "numbers_checked": 0, "numbers_ok": 0,
              "numbers_extended": 0, "numbers_failed": 0, "numbers_derived": 0, "key_notes": 0,
-             "key_notes_anchored": 0}
+             "key_notes_anchored": 0, "support_judged": 0, "support_weak": 0, "support_unjudged": 0}
+    support = Support(index)
     contract = draft.get("contract") or {}
     notes = draft.get("notes") or {}
     missing_list = draft.get("missing") or []
@@ -467,6 +611,15 @@ def verify(draft, index, case, shown=None):
                 warnings.append(_issue("searched_term_found", "missing[%s]" % field,
                                        u"声明未报告，但检索词 “%s” 在原文命中 %d 处（%s）" % (term, count, ", ".join(where)),
                                        u"先读这些块；确属无关则在 note 里说明，否则改为填写并加锚点"))
+        if kind == "not_reported" and searched and not any(s["hits"] for s in searched):
+            # a search that cannot hit proves nothing: Chinese words in an English paper, or the reverse
+            paper_cjk = _paper_cjk(index)
+            terms_cjk = [cjk_ratio(s["term"]) >= 0.5 for s in searched]
+            if (paper_cjk < 0.05 and all(terms_cjk)) or (paper_cjk > 0.5 and not any(terms_cjk)):
+                warnings.append(_issue(
+                    "searched_other_script", "missing[%s]" % field,
+                    u"检索词（%s）与论文不是同一种文字，命中 0 处不能说明原文没有" % u"、".join(s["term"] for s in searched[:4]),
+                    u"用论文的语言再 find 一次，把那些词写进 searched"))
         if kind == "not_reported" and not searched:
             warnings.append(_issue("missing_no_search", "missing[%s]" % field,
                                    u"声明未报告但未列出检索词（searched）",
@@ -573,6 +726,36 @@ def verify(draft, index, case, shown=None):
                             u"方向词可能相反：笔记写“%s”，证据句写“%s”（%s）" % (
                                 conflict[0], conflict[1], ", ".join(e["block"] for e in entries)),
                             u"对照证据句核对升降、高低的方向；若只是换了比较的主语，可忽略"))
+                # The words of the statement against the blocks it cites: an anchor that exists can still
+                # point at the wrong place, and a statement without numbers is checked by nothing else.
+                # Only the notes are judged. A summary written straight into a contract field speaks
+                # about the whole paper in the words of its abstract and may cite any place that bears
+                # it out: on three finished runs the rule fired once each there, and never in the notes.
+                if entries and root_name == "notes":
+                    said = _LABEL.sub("", strip_tags(segment))
+                    point = re.match(r"^notes\.knowledge_points\[(\d+)\]\.statement$", path)
+                    if point:
+                        # the subject of a knowledge point stands in its term, not in its statement
+                        items = notes.get("knowledge_points") if isinstance(notes, dict) else None
+                        item = items[int(point.group(1))] if isinstance(items, list) and int(point.group(1)) < len(items) else {}
+                        if isinstance(item, dict):
+                            names = [item.get("term")] + list(item.get("aliases") or [] if isinstance(item.get("aliases"), list) else [])
+                            said = " ".join(str(n) for n in names if n) + " " + said
+                    cited = [entry["block"] for entry in entries]
+                    if not support.judgeable(said, cited):
+                        stats["support_unjudged"] += 1
+                    else:
+                        stats["support_judged"] += 1
+                        weak = support.check(said, cited)
+                        if weak:
+                            stats["support_weak"] += 1
+                            if stats["support_weak"] <= 3:
+                                shown_tokens = u"、".join(token[2:] for token in weak["tokens"][:4])
+                                warnings.append(_issue(
+                                    "anchor_unsupported", path,
+                                    u"这句话里能在原文定位的词（%s）在所引的 %s 里几乎没有，却集中在 %s" % (
+                                        shown_tokens, u"、".join(cited), weak["better_block"]),
+                                    u"先 show --blocks %s 核对并改锚；若所引句只是用了代词或换了说法，保留即可" % weak["better_block"]))
                 # numbers of the statement against the union of its evidence
                 wanted = statement_numbers(segment)
                 if wanted and entries:
@@ -697,7 +880,7 @@ def verify(draft, index, case, shown=None):
             continue
         if isinstance(value, str) and value.strip().startswith("@"):
             errors.append(_issue("directive_unknown", path, u"未知指令 %s" % value.strip(),
-                                 u"可用指令见 draft.template.json 顶部说明或 SKILL.md"))
+                                 u"可用指令：" + u"、".join(DIRECTIVES)))
             continue
         if is_blank(value) or is_placeholder(value):
             if decl is not None:
@@ -774,6 +957,28 @@ def verify(draft, index, case, shown=None):
                                      u"填写并加锚点，或在 missing 里声明 field=card.%s" % name))
         else:
             card_filled += 1
+
+    # Where the card rests: a card whose every anchor points into the abstract was written from the
+    # abstract, and the conditions, data and limits that a card is for stand in the body.
+    abstract_secs = set(s["id"] for s in index["sections"] if s["kind"] in ("abstract", "front"))
+    has_body = any(s["kind"] == "body" for s in index["sections"])
+    card_uses = [(e["block"], u) for e in book.entries.values() for u in e["used_in"] if u.startswith("notes.card")]
+    card_fields = set(u.split(".")[2].split("[")[0] for _, u in card_uses if u.count(".") >= 2)
+    if has_body and len(card_fields) >= 3 and all(blocks[b]["sec"] in abstract_secs for b, _ in card_uses):
+        warnings.append(_issue("card_abstract_only", "notes.card",
+                               u"论文卡片 %d 个字段的证据全部出自摘要" % len(card_fields),
+                               u"方法条件、数据规模、局限和前提通常写在正文：到方法、结果、讨论章节找出处，改引那里的句子"))
+    findings = card.get("main_findings")
+    findings = [findings] if isinstance(findings, str) else [f for f in (findings or []) if isinstance(f, str)]
+    if findings and not any(statement_numbers(strip_tags(f)) for f in findings):
+        held = []
+        for entry in book.entries.values():
+            if any(u.startswith("notes.card.main_findings") for u in entry["used_in"]):
+                held += [m.group(0) for m in _DECISIVE.finditer(book.quote(entry))]
+        if len(held) >= 2:
+            warnings.append(_issue("findings_without_numbers", "notes.card.main_findings",
+                                   u"主要发现里没有一个数值，而所引的证据句里有（如 %s）" % u"、".join(held[:3]),
+                                   u"把决定结论的数值连同条件照原文写进去；只写“显著提高”不够用来比较"))
 
     alignment = {"expected": [], "noted": [], "missing": [], "out_of_order": False, "in_section_share": None}
     main = [s for s in note_sections(index) if s["level"] <= 1]
@@ -869,6 +1074,12 @@ def verify(draft, index, case, shown=None):
         elif isinstance(statement, str) and not TAG_GROUP.search(statement):
             strict.append(_issue("kp_unanchored", path, u"知识点 “%s” 没有锚点" % term, u"在 statement 末尾加 [@B…]"))
         names = [term] + [str(a) for a in (item.get("aliases") or [])]
+        if not any(_in_paper(n, index) for n in names if str(n).strip()):
+            # a term the paper never writes cannot be searched for later; a translated term is fine
+            # as long as the paper's own wording stands among the aliases
+            warnings.append(_issue("term_not_in_source", path,
+                                   u"知识点 “%s” 和它的别名在原文里都找不到" % term,
+                                   u"把原文里的写法（原语言的术语或缩写）放进 aliases，或改用原文的术语"))
         keys = set(re.sub(r"[\s\-_]+", "", norm_match(n)).rstrip("s") for n in names if str(n).strip())
         for key in keys:
             if key in kp_seen and kp_seen[key] != i:

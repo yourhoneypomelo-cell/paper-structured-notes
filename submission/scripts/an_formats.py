@@ -21,10 +21,67 @@ _CONTROL = re.compile(u"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _SPACES = re.compile(u"[ \t\u00a0\u2000-\u200a\u202f\u205f\u3000]+")
 
 
+# Word, and the journal templates made with it, set Greek letters and operators in the Symbol font. The
+# text layer then holds private-use code points, 0xF000 plus the code of the character in that font,
+# which no reader can show: a minus sign that is not there turns cm^-1 into cm1. The table is the
+# Symbol encoding; codes without an entry (digits, brackets, plain punctuation) stand for themselves.
+_SYMBOL_CODES = {
+    0x22: u"\u2200", 0x24: u"\u2203", 0x27: u"\u220b", 0x2A: u"\u2217", 0x2D: u"\u2212", 0x40: u"\u2245",
+    0x5C: u"\u2234", 0x5E: u"\u22a5", 0x7E: u"\u223c",
+    0xA1: u"\u03d2", 0xA2: u"\u2032", 0xA3: u"\u2264", 0xA4: u"\u2044", 0xA5: u"\u221e", 0xA6: u"\u0192",
+    0xAB: u"\u2194", 0xAC: u"\u2190", 0xAD: u"\u2191", 0xAE: u"\u2192", 0xAF: u"\u2193", 0xB0: u"\u00b0",
+    0xB1: u"\u00b1", 0xB2: u"\u2033", 0xB3: u"\u2265", 0xB4: u"\u00d7", 0xB5: u"\u221d", 0xB6: u"\u2202",
+    0xB7: u"\u2022", 0xB8: u"\u00f7", 0xB9: u"\u2260", 0xBA: u"\u2261", 0xBB: u"\u2248", 0xBC: u"\u2026",
+    0xC0: u"\u2135", 0xC1: u"\u2111", 0xC2: u"\u211c", 0xC3: u"\u2118", 0xC4: u"\u2297", 0xC5: u"\u2295",
+    0xC6: u"\u2205", 0xC7: u"\u2229", 0xC8: u"\u222a", 0xC9: u"\u2283", 0xCA: u"\u2287", 0xCB: u"\u2284",
+    0xCC: u"\u2282", 0xCD: u"\u2286", 0xCE: u"\u2208", 0xCF: u"\u2209", 0xD0: u"\u2220", 0xD1: u"\u2207",
+    0xD5: u"\u220f", 0xD6: u"\u221a", 0xD7: u"\u22c5", 0xD8: u"\u00ac", 0xD9: u"\u2227", 0xDA: u"\u2228",
+    0xDB: u"\u21d4", 0xDC: u"\u21d0", 0xDD: u"\u21d1", 0xDE: u"\u21d2", 0xDF: u"\u21d3", 0xE0: u"\u25ca",
+    0xE1: u"\u2329", 0xE5: u"\u2211", 0xF1: u"\u232a", 0xF2: u"\u222b",
+}
+_SYMBOL_GREEK = (u"\u0391\u0392\u03a7\u0394\u0395\u03a6\u0393\u0397\u0399\u03d1\u039a\u039b\u039c\u039d\u039f\u03a0\u0398\u03a1"
+                 u"\u03a3\u03a4\u03a5\u03c2\u03a9\u039e\u03a8\u0396")          # the Symbol font at A..Z
+_SYMBOL_GREEK_SMALL = (u"\u03b1\u03b2\u03c7\u03b4\u03b5\u03c6\u03b3\u03b7\u03b9\u03d5\u03ba\u03bb\u03bc\u03bd\u03bf\u03c0\u03b8"
+                       u"\u03c1\u03c3\u03c4\u03c5\u03d6\u03c9\u03be\u03c8\u03b6")     # at a..z
+SYMBOL_PUA = {}
+for _code in range(0x20, 0x7F):
+    SYMBOL_PUA[0xF000 + _code] = _SYMBOL_CODES.get(_code, chr(_code))
+for _k, _ch in enumerate(_SYMBOL_GREEK):
+    SYMBOL_PUA[0xF041 + _k] = _ch
+for _k, _ch in enumerate(_SYMBOL_GREEK_SMALL):
+    SYMBOL_PUA[0xF061 + _k] = _ch
+for _code, _ch in _SYMBOL_CODES.items():
+    if _code >= 0xA0:
+        SYMBOL_PUA[0xF000 + _code] = _ch
+PUA_SYMBOL = re.compile(u"[\uf020-\uf0ff]")
+
+
+# The same code points in a dingbat font are list bullets. Without the font name only those can be told
+# that are no letter in the Symbol font and open a line: a line that starts with a Greek letter is far
+# more often a sentence of physics going on than a list item.
+_PUA_BULLET = re.compile(u"^(\\s*)[\uf0a7\uf0a8\uf0d8\uf0fc](?=\\s)")
+
+
+def symbol_text(text):
+    """Private-use code points of the Symbol font as the characters they show; the rest is left alone."""
+    if not PUA_SYMBOL.search(text):
+        return text
+    text = _PUA_BULLET.sub(u"\\1\u2022", text)
+    return text.translate(SYMBOL_PUA)
+
+
+# Characters of the two private-use planes: an extractor writes them for glyphs of a font without a character
+# map (the ornaments of a journal's column label). They stand for nothing, like U+FFFD, and are written as it.
+_PRIVATE_PLANES = re.compile(u"[\U000f0000-\U0010ffff]")
+
+
 def clean_line(text):
     """Normalize one extracted line without changing its words."""
     if not text:
         return ""
+    text = symbol_text(text)
+    if _PRIVATE_PLANES.search(text):
+        text = _PRIVATE_PLANES.sub(u"\ufffd", text)
     for src, dst in LIGATURES.items():
         if src in text:
             text = text.replace(src, dst)
@@ -80,9 +137,16 @@ CN_NUM_HEADING = re.compile(u"^([一二三四五六七八九十]{1,3})(?:[、．
 CN_PAREN_HEADING = re.compile(u"^[（(]([一二三四五六七八九十]{1,3})[）)]\\s*(\\S.{0,60})$")
 CN_CHAPTER_HEADING = re.compile(u"^第\\s*([一二三四五六七八九十\\d]{1,3})\\s*[章节部分篇]\\s*(.{0,60})$")
 APPENDIX_HEADING = re.compile(u"^(Appendix|APPENDIX|附录|附錄)\\s*([A-Z\\d]{0,2})[.:：]?\\s*(.{0,80})$")
+# The label of a figure or table at the start of a line: an optional 'Supplementary', the word, the number
+# and what follows the number. The number is '3', 'S3', '3a', by chapter '2-3' or '3.1' (a thesis, a report),
+# by appendix 'A1' or 'B.2', in Roman numerals 'IV' (tables of IEEE and APS journals) or in Chinese numerals.
+# After it stands a mark, a space, the end of the line, a bracket, or a Chinese character with no space at all.
 CAPTION = re.compile(
-    u"^(Supplementary\\s+)?(Fig(?:ure|\\.)?|Table|Tab\\.|Scheme|Chart|Algorithm|Listing|图式|图|圖|表|附图|附圖|附表"
-    u"|算法)\\s*(S?\\d{1,3}[a-zA-Z]?|[一二三四五六七八九十]{1,3})\\s*([.:：|\\-—，,、]|\\s|$|(?=[(（]))", re.I)
+    u"^(Supplementary\\s+|Supplemental\\s+|Extended Data\\s+)?"
+    u"(Fig(?:ure|\\.)?|Table|Tab\\.|Scheme|Chart|Algorithm|Listing|图式|图表|图|圖|表|附图|附圖|附表|算法|续表|續表)\\s*"
+    u"(S?\\d{1,3}(?:[.\\-–—‑－]\\d{1,3}(?![\\dA-Za-z%]))?[a-zA-Z]?(?!\\d)|[A-H]\\.?\\d{1,2}(?!\\d)"
+    u"|[IVX]{1,5}(?![A-Za-z\\d])|[一二三四五六七八九十]{1,3})"
+    u"\\s*([.:：|\\-—，,、]|\\s|$|(?=[(（])|(?=[\u4e00-\u9fff]))", re.I)
 # '(left)', '（a）', '(a, b) and': a panel mark between the number and the words that decide
 _PANEL = re.compile(u"^(?:[(（][^()（）]{1,24}[)）]\\s*(?:(?:and|&)\\s+|[,，、和与及]\\s*)?)+", re.I)
 _TERMINAL = u".。!！?？;；,，:：、"
@@ -143,11 +207,40 @@ def heading_core(text):
     return core
 
 
-_NOT_CAPTION = re.compile(
-    u"^(shows?|showed|illustrates?|presents?|gives?|lists?|summari[sz]es?|compares?|depicts?|displays?|reports?|"
-    u"plots?|demonstrates?|provides?|contains?|describes?|indicates?|reveals?|is|are|was|were|and|also|can|"
-    u"has|have|in|we|that|which|below|above|"
-    u"给出|显示|表明|所示|可见|展示|为|是|中|列出|说明|比较|总结|可知|可以|和|与|及|对比|描述|反映)", re.I)
+# What follows the number when the line is a sentence about the figure and not its caption. The words are
+# whole words in lower case: 'Fig. 4 Influence of ...' is not 'in', 'Fig. 3 Western blot' is not 'we'. A noun
+# that looks like a verb is followed by 'of' ('Fig. 5 details of the active site'). 'in situ' is no preposition.
+_SENTENCE_WORD = re.compile(
+    u"^(?:(?:also|further|furthermore|then|thus|therefore|hence|clearly|again|additionally|moreover|however|now|here|"
+    u"only|both)\\s+)?"
+    u"(?:show(?:s|ed|n|ing)?|illustrat(?:es?|ed|ing)|present(?:s|ed|ing)?|giv(?:es?|en|ing)|gave|list(?:s|ed|ing)?|"
+    u"summari[sz](?:es?|ed|ing)|compar(?:es?|ed|ing)|depict(?:s|ed|ing)?|display(?:s|ed|ing)?|report(?:s|ed|ing)?|"
+    u"plot(?:s|ted|ting)?|demonstrat(?:es?|ed|ing)|provid(?:es?|ed|ing)|contain(?:s|ed|ing)?|describ(?:es?|ed|ing)|"
+    u"indicat(?:es?|ed|ing)|reveal(?:s|ed|ing)?|outlin(?:es?|ed|ing)|detail(?:s|ed|ing)?|visuali[sz](?:es?|ed|ing)|"
+    u"contrast(?:s|ed|ing)?|highlight(?:s|ed|ing)?|confirm(?:s|ed|ing)?|suggest(?:s|ed|ing)?|exhibit(?:s|ed|ing)?|"
+    u"includ(?:es?|ed|ing)|represent(?:s|ed|ing)?|captur(?:es?|ed|ing)|sketch(?:es|ed|ing)?|break(?:s|ing)?|"
+    u"explain(?:s|ed|ing)?|examin(?:es?|ed|ing)|explor(?:es?|ed|ing)|evaluat(?:es?|ed|ing)|quantif(?:y|ies|ied)|"
+    u"offer(?:s|ed)?|document(?:s|ed)?|cover(?:s|ed)?|enumerat(?:es?|ed)|specif(?:y|ies|ied)|defin(?:es?|ed)|"
+    u"tabulat(?:es?|ed)|collect(?:s|ed)?|denot(?:es?|ed)|correspond(?:s|ed)?|refer(?:s|red)?|us(?:es?|ed|ing)|"
+    u"tak(?:es?|ing)|mak(?:es?|ing)|is|are|was|were|has|have|had|can|could|will|would|may|might|should|must|does|do|"
+    u"did|and|or|we|that|which|where|below|above|to|on|for|from|with|as|at|by|in)(?![\\w-])(?!\\s+of\\b)")
+_IN_SITU = re.compile(u"^in\\s+(?:situ|vivo|vitro|operando|silico|planta|utero)\\b", re.I)
+# a verb this list does not hold, in the third person or the past, with its object: 'contrasts the three ...'
+_VERB_AND_OBJECT = re.compile(u"^[a-z]{3,}(?:s|ed)\\s+(?:the|a|an|our|this|these|that|those|its|their|how|what|why|"
+                              u"when|where|which|each|all|both|some|several|two|three|four|five|no|any|every)\\b")
+# Chinese: a verb, a copula, a particle. Words that also open a title are told apart by what follows them:
+# '可见光' against '可见', '还原' against '还给出', '对比实验' against '对比了', '和频光谱' against '和图8'. '中'
+# after the number means 'in the figure' ('图3中曲线a为 ...', '图3中红色曲线 ...') unless it opens one of the nouns
+# titles start with ('中间体', '中空纤维', '中试装置', '中毒催化剂', '中红外光谱').
+_SENTENCE_ZH = re.compile(
+    u"^(?:的|(?:的?(?:结果|数据|曲线|谱图))?(?:表明|显示(?![器屏])|说明了)|给出|所示|可见(?![光区近])|可知|可以|可看出|展示|"
+    u"列出|说明(?!书)|总结了|汇总了|描述了|反映了|"
+    u"是(?!否)|为(?![了何什期])|"
+    u"中(?!间[体相层产]|空|心|试|性|温|孔|国|药|等|值|位|频|红外|低温|高温|部|央|微|型|压|和|毒|子|层|段|期|长期|文|强|度|碳|速|"
+    u"浓度|尺度|厚|远红外|近红外|石[油化]|继|转|英|美)|"
+    u"[和与及、~～至到](?=\\s*(?:[图圖表]|Fig|Table|\\d))|以及(?=\\s*[图圖表])|对比(?=了|可|发现)|比较(?=了|可|发现)|"
+    u"(?:还|也|则|均|都|进一步|分别)(?=[给显表列说是为可有展]))")
+_CONTINUED = re.compile(u"^[\\s(（]*(?:continued|cont\\.|续|續)[\\s)）]*", re.I)
 
 
 def caption_label(text):
@@ -160,24 +253,44 @@ def caption_label(text):
     match = CAPTION.match(stripped)
     if not match:
         return None
-    # after a space or a comma the words decide: '图2，给出了结果' and 'Table 2, shows ...' are sentences
-    rest = stripped[match.end():].lstrip(u" ,，")
+    kind = match.group(2).lower().rstrip(".")
+    cjk_word = ord(match.group(2)[0]) > 0x2E80
+    after = stripped[match.end():]
+    if not match.group(4) and after[:1] and u"\u4e00" <= after[:1] <= u"\u9fff" \
+            and not stripped[match.end() - 1].isspace() and (
+                not cjk_word or match.group(3)[0] in _CN_DIGITS or match.group(3)[0] == u"十"):
+        # only a Chinese label with a number in digits runs into its title without a space: 'Fig. 3中' is
+        # no label, and '图十分清晰地显示了趋势' says that the figure shows the trend very clearly
+        return None
+    # after a space, a comma or nothing the words decide: '图2，给出了结果' and 'Table 2, shows ...' are sentences
+    rest = after.lstrip(u" ,，")
     words = _PANEL.sub("", rest)
-    if match.group(4).strip() in ("", ",", u"，", u"、") and _NOT_CAPTION.match(words):
+    if match.group(4).strip() in ("", ",", u"，", u"、") and not _CONTINUED.match(rest) and (
+            (_SENTENCE_WORD.match(words) and not _IN_SITU.match(words)) or _VERB_AND_OBJECT.match(words)
+            or _SENTENCE_ZH.match(words)):
         return None  # 'Fig. 13 (left) plots ...', '图3（a）给出了 ...': the verb shows a sentence
     if match.group(4).strip() in (",", u"、") and re.match(u"\\s*(?:\\d|[图圖表]|Fig|Table|and\\b|以及|和)",
-                                                              stripped[match.end():], re.I):
+                                                              after, re.I):
         return None  # 'Figure 2, 3 and 5 ...', '图2、图3 ...': a list of figures inside a sentence
-    kind = match.group(2).lower().rstrip(".")
     number = match.group(3)
+    table_word = kind in ("table", "tab", u"表", u"附表", u"续表", u"續表")
     if number[0] in _CN_DIGITS or number[0] == u"十":
         value = cn_number(number)  # '圖三' is Figure 3
         if value is None:
             return None
         number = str(value)
-    if kind in ("fig", "figure", u"图", u"圖", u"附图", u"附圖"):
+    elif re.match(u"^[IVXivx]+$", number):
+        if not table_word or roman_value(number.upper()) < 1:
+            return None  # 'Fig. V' is not a figure number; 'Table IV' is a table of an IEEE or APS journal
+        number = number.upper()
+    else:
+        number = re.sub(u"[–—‑－]", "-", number)
+        number = number[:1].upper() + number[1:] if number[:1].isalpha() else number
+    if kind in (u"续表", u"續表") or _CONTINUED.match(rest):
+        number += " (continued)"  # the same table or figure going on over the page, not a second one
+    if kind in ("fig", "figure", u"图", u"圖", u"附图", u"附圖", u"图表"):
         name = "Figure"
-    elif kind in ("table", "tab", u"表", u"附表"):
+    elif table_word:
         name = "Table"
     elif kind in ("algorithm", u"算法"):
         name = "Algorithm"
@@ -201,7 +314,8 @@ def classify_heading_text(text):
         # '三 分子工程:' is a numbered heading with a colon after its name. A bare 'Keywords:' or
         # 'Results:' is a label inside an abstract, a form or a quoted prompt, and stays text.
         inner = classify_heading_text(line[:-1])
-        return inner if inner and inner[1] else None
+        # ('参考文献：' and 'References:' head the list of references in many journals)
+        return inner if inner and (inner[1] or heading_core(line[:-1]) in REFERENCE_HEADINGS) else None
     if not line or len(line) > 120 or line[-1] in _TERMINAL:
         return None
     if caption_label(line):
@@ -218,7 +332,8 @@ def classify_heading_text(text):
             return number.count(".") + 1, number, ("strong" if core in KNOWN_HEADINGS else "numbered")
         return None
     match = CN_CHAPTER_HEADING.match(line)
-    if match:
+    if match and len(match.group(2)) <= 30 and not re.search(u"[，。；,;]", match.group(2)):
+        # ('第2节融合模拟退火的算法在实际过程中虽然能够……，但是' is a sentence about section 2)
         return 1, None, "strong"
     match = CN_NUM_HEADING.match(line)
     if match and len(match.group(2)) <= 30 and cn_number(match.group(1)):
@@ -358,13 +473,33 @@ TABLE_ROW = re.compile(r"^\s*\|.*\|\s*$")
 TABLE_RULE = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$")
 
 
+# How the paper itself writes its words, learned from the inside of its lines before any line is joined:
+# compounds written with a hyphen ('self-attention') and words written without one ('information').
+COMPOUNDS = set()
+PLAIN_WORDS = set()
+_COMPOUND = re.compile(u"[A-Za-z]{2,}(?:-[A-Za-z]{2,})+")
+_PLAIN_WORD = re.compile(u"[A-Za-z]{5,}")
+
+
+def learn_words(lines):
+    """Record the hyphenated compounds and the plain words of the given lines of text."""
+    COMPOUNDS.clear()
+    PLAIN_WORDS.clear()
+    for text in lines:
+        for found in _COMPOUND.findall(text):
+            COMPOUNDS.add(found.lower())
+        for found in _PLAIN_WORD.findall(_COMPOUND.sub(" ", text)):
+            PLAIN_WORDS.add(found.lower())
+
+
 def join_lines(lines):
     """Join hard-wrapped lines of one paragraph.
 
     A hyphen at a line end is a soft hyphen when it splits a plain word ('repre-' + 'sentation') and is
     removed. It is kept, without a space, when the word is a compound that already holds a hyphen
-    ('state-of-the-' + 'art') or when the next line starts with a capital ('Clebsch-' + 'Gordan').
-    CJK text is joined without a space.
+    ('state-of-the-' + 'art'), when the next line starts with a capital ('Clebsch-' + 'Gordan'), or
+    when the paper writes the word with the hyphen elsewhere and never without it ('self-' +
+    'attention' in a paper about self-attention). CJK text is joined without a space.
     """
     out = ""
     for raw in lines:
@@ -378,7 +513,12 @@ def join_lines(lines):
         first = line[0]
         if prev == "-" and len(out) > 1 and out[-2].isalpha() and first.isalpha():
             last_word = out.rsplit(None, 1)[-1]
+            head = re.search(u"[A-Za-z]+-$", last_word)
+            tail = re.match(u"[A-Za-z]+", line)
+            written = (head.group(0) + tail.group(0)).lower() if head and tail else ""
             if first.isupper() or "-" in last_word[:-1]:
+                out += line
+            elif written in COMPOUNDS and written.replace("-", "") not in PLAIN_WORDS:
                 out += line
             else:
                 out = out[:-1] + line

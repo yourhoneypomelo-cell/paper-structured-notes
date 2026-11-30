@@ -167,6 +167,15 @@ def test_mace_paragraph_runs_over_the_page_break_and_page_numbers_are_gone(mace)
     assert not [b for b in mace["blocks"] if b["text"].strip() in ("4", "8")], "page numbers are furniture"
 
 
+def test_mace_paragraph_runs_past_the_chart_at_the_top_of_page_6(mace):
+    """Page 5 ends '... We observe that the increase in body' and page 6 opens with the chart of Figure 1,
+    whose tick labels read like a formula; the paragraph goes on under the caption with 'order through
+    non-linearities ...'."""
+    paragraph = find(mace, "Furthermore, we compare BOTNet", page=5)
+    assert (paragraph["page"], paragraph["page_end"]) == (5, 6)
+    assert "the increase in body order through non-linearities within the update" in paragraph["text"]
+
+
 # ============================================================================= arXiv:2512.18979v1 (Chinese journal)
 
 def test_novelty_front_matter(novelty):
@@ -241,3 +250,45 @@ def test_review_page_7_paragraphs(review):
     in_order(review, u"為莫耳消光係數", u"指的是吸收係數", u"另一個重要的太陽能電池參數", u"由上述說明可知")
     last = find(review, u"材料分子的吸光性質與光收成效率", page=7)
     assert (last["page"], last["page_end"]) == (7, 8), "the paragraph goes on at the top of page 8"
+
+
+# ============================================================================= seen by the independent page judges
+# (docs/reports/page-judges/V2.md; each line below was a finding there before it was fixed)
+
+def test_mace_raised_greek_letter_keeps_its_caret(mace):
+    paragraph = find(mace, "A significant limitation of existing atomic environment representations", page=6)
+    assert u"correlation order ν as S^ν." in paragraph["text"], "the page shows S with a raised ν, not 'Sν'"
+
+
+def test_mace_page_17_table_of_tensor_shapes_is_a_table(mace):
+    blocks = [b for b in mace["blocks"] if b["page"] == 17 and "[N_edges, N_channels, N_basis]" in b["text"]]
+    assert len(blocks) == 1 and blocks[0]["type"] == "table", [(b["id"], b["type"], b.get("label")) for b in blocks]
+    rows = rows_of(blocks[0])
+    assert rows[0][0] == "Tensor" and "Shapes" in rows[0] and rows[0][-1] == "Equation"
+    assert ["R(t)", "[N_edges,N_channels,N_basis]", "(8)"] in rows
+    assert not [b for b in mace["blocks"] if b["page"] == 17 and b["type"] == "equation" and b.get("label") == "Eq. (10)"]
+
+
+def test_review_units_keep_their_minus_signs(review):
+    """Page 3 shows 10⁵ M⁻¹ cm⁻¹. The minus signs are set in the Symbol font; the text layer holds a
+    private-use code for them, which read as 'M1 cm1'."""
+    paragraph = find(review, u"其性能皆取決於吸光材料能否有效覆蓋此能量範圍", page=3)
+    assert u"10^5 M^−1 cm^−1" in paragraph["text"], paragraph["text"][200:330]
+    text = "".join(b["text"] for b in review["blocks"])
+    assert not re.search(u"[\uf020-\uf0ff]", text), "no Symbol-font code is left unread"
+
+
+def test_review_says_that_its_punctuation_is_not_that_of_the_page(review):
+    """Pages 3, 5, 12, 20 and 28 show full stops and enumeration commas throughout; the text layer of this
+    file has almost none. The program cannot put them back, so it has to say so."""
+    document = review["documents"][0]
+    assert document["layout"].get("punctuation_unreliable") is True
+    assert any("full stop" in w for w in document["diag"]["warnings"])
+    assert any("punctuation" in t for t in document["diag"]["human_takeover"])
+
+
+def test_novelty_keeps_its_full_stops(novelty):
+    """Keep: a Chinese paper whose text layer is sound gets no such warning."""
+    document = novelty["documents"][0]
+    assert "punctuation_unreliable" not in document["layout"]
+    assert not any("full stop" in w for w in document["diag"].get("warnings") or [])

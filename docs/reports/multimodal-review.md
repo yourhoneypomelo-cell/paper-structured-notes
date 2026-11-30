@@ -4,10 +4,32 @@ Review of 2026-11-30 (requirement R10, task T16): check what the Skill delivers 
 not only text against text, cover what the evaluation exercises as far as that can be done on one machine,
 and state plainly what could not be checked. Owner of these facts: this file. The changes the review led to
 are task T17, version 1.1.0 of the Skill.
+A second review on 2026-12-01 (task T18, version 1.2.0) added two independent page judges and a corpus of
+mainland Chinese journal papers. Its results are in the last three sections; the sections before them
+describe the first review and its numbers are those of version 1.1.0.
 Codes such as R10, T17 and D25 name requirements, tasks and decisions in the working records of the project;
 those records and the scratch folder `.tmp/` are not part of the public repository.
 
 ## Verdict
+
+Second review, 2026-12-01:
+
+- The first review looked in the wrong place. The contest statement lists papers that are not in Chinese as
+  a special case, so Chinese papers are the normal one, and the corpus of the first review was 21 English
+  arXiv papers. On 15 open-access papers of five mainland journals, version 1.1.0 read columns into each
+  other on pages with a figure across the page, took body lines for headings (21 with PyMuPDF, 220 with
+  `pdftotext`), gave every figure two caption blocks, found the reference list in 9 papers of 15 and sent a
+  table turned on its side to OCR. Version 1.2.0 was written against these papers; the table is in the
+  section on Chinese journals.
+- Two judges who saw only page images and block texts found 113 problems on 33 pages of the first
+  review's papers, 21 of them serious. After the changes they found 92, 10 of them serious.
+- A check was added for an anchor that exists but points at the wrong block. It raised no false alarm on
+  345 anchors a model had written and catches 44% to 80% of anchors moved to a random other block.
+- Still open: the cells of a table header can stand in the wrong column, a paragraph full of inline formulas
+  arrives in pieces, and the extractors after the first two read Chinese captions badly (21 to 42 of 100).
+- As before, no run on DeepSeek Harness exists, so nothing here measures the notes a model writes.
+
+First review, 2026-11-30:
 
 - The review found 19 things that no earlier test had shown. 11 are fixed in version 1.1.0. 8 are not
   fixed and are now stated as limits, the first of them serious: a formula can read wrong in the text layer
@@ -138,3 +160,93 @@ tests of the suite pass.
 | prepare says when a paper has formula blocks; check warns for an anchor on a formula block or on a heading | 12 |
 | Every block keeps its rectangles on the page; evidence rows carry them as `bbox` | Needed for the overlay |
 | A paper that looks like a review (title, abstract, or a long reference list without methods, results or a claimed result) gets the meaning of the card fields for a review, worded as a guess the model may overrule | Survey, `docs/reports/oss-survey.md` |
+
+## Second review: two judges who saw pages and block texts only
+
+Two helper agents, each given rendered pages and the text of the blocks on them, and no code. They wrote
+what differs between page and blocks and graded it. The pages: 15 of English papers (judge V1) and 18 of
+the Chinese bench papers and MACE (judge V2). Their reports: `docs/reports/page-judges/`.
+
+| Pass | Judge V1, 15 pages | Judge V2, 18 pages | Both |
+| --- | --- | --- | --- |
+| First, on the scripts of version 1.1.0 | 69 problems: 6 high, 39 medium, 24 low | 44: 15 high, 15 medium, 14 low | 113: 21 high |
+| Second, after the changes they led to | 55 left: 3 high, 32 medium, 20 low | 37 left: 7 high, 15 medium, 15 low | 92: 10 high |
+| Of the second pass: new or worse | 1 new, 1 worse | 1 new, 2 worse | 5 |
+
+- Two of the five were traced and fixed after the second pass: a paragraph joined to the wrong block across
+  a page break, and the last sentence of a caption cut off. The other three were not traced.
+- No third pass was run, so the numbers of the second pass are the last measurement by a judge.
+- High findings that remain: header cells of a table in the wrong column (Informer, page 8); a paragraph with
+  inline formulas in five blocks (3D Gaussian Splatting, page 13); the text layer of the Traditional Chinese
+  review lacks most of its punctuation, which no rule can restore and `prepare` now reports; a dagger and a
+  subscript in the wrong place (the optics paper, page 3); merged cells (the novelty paper, page 10).
+
+## Second review: mainland Chinese journals
+
+Fifteen open-access papers: CIESC Journal (化工学报) 6, Journal of Beijing University of Chemical Technology
+4, Chinese Journal of Engineering 2, Acta Physica Sinica 2, Journal of Computer Research and Development 1.
+Ten are typeset with Founder FX, four with SoWise, one is a manuscript made with WPS. `tools/zh_corpus.json`
+lists them with what is known about each from a source other than the Skill: the publisher's article page
+(title, the Chinese caption of every figure and table, the number of references; the six CIESC papers), the
+bookmarks of the PDF (section headings; four papers) and the title in the PDF metadata. Where no such source
+exists the tool counts what needs none. `python tools/zh_corpus_check.py --fetch --papers DIR` downloads the
+papers and measures; the PDFs are not stored in the repository.
+
+"Before" is the state of the scripts before this review (after the first judge pass), "now" is version 1.2.0.
+
+| Measure | PyMuPDF before | PyMuPDF now | pdftotext before | pdftotext now | pdfplumber now | pdfminer now | pypdf now |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Title is the paper's title (8 papers with a source) | 7 | 8 | 0 | 8 | 7 | 8 | 6 |
+| Headings of the bookmarks found (69 in 4 papers) | 63 | 68 | 64 | 63 | 68 | 68 | 61 |
+| Headings in those papers that the bookmarks do not have | 12 | 1 | 11 | 1 | 1 | 1 | 5 |
+| Numbers missing from the heading sequences, all papers | 5 | 0 | 15 | 9 | 28 | 14 | 19 |
+| Unnumbered "headings" in numbered papers | 21 | 2 | 220 | 10 | 19 | 10 | 5 |
+| Figures found (80 in the 6 CIESC papers) | 79 | 79 | 79 | 79 | 79 | 79 | 64 |
+| Tables found (20) | 19 | 20 | 20 | 20 | 19 | 19 | 15 |
+| Labels carried by more than one caption block, all papers | 202 | 10 | 201 | 16 | 11 | 11 | 28 |
+| Caption reads as the publisher gives it (100) | 99 | 100 | 75 | 98 | 21 | 24 | 42 |
+| Reference entries as blocks (243 in the 6 CIESC papers) | 137 | 228 | 41 | 243 | 243 | 243 | 243 |
+| Reference section found (15 papers) | 9 | 15 | 6 | 15 | 15 | 15 | 15 |
+| Abstract typed as abstract (15) | 11 | 15 | 11 | 15 | 13 | 13 | 4 |
+| Paragraphs that end without a sentence end, of all body paragraphs | 201 of 1204 | 130 of 911 | 477 of 1992 | 235 of 1179 | 214 of 1121 | 130 of 897 | 344 of 3099 |
+| Pages sent to OCR | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+What these numbers do not show:
+
+- The one figure not found (Figure 9 of 10.11949/0438-1157.20251392) has no caption in the text layer that
+  any extractor returns; the publisher counts 10 figures and the pages number them to 11.
+- A table printed as running cells of text (page 5 of the review in the Beijing journal) is still read as
+  paragraphs.
+- "Paragraphs that end without a sentence end" counts by right the paragraphs that end before a display
+  formula ("... 其表达式为"); it is a proxy.
+- The heading missing with PyMuPDF is a declaration line that the bookmarks list ("作者贡献声明：...").
+- Five pages of three of these papers were looked at as pictures (pages 1, 6 and 14 of one, page 1 of
+  another, page 9 of a third). No judge has read these papers against their pages.
+- The same corpus of English papers was measured again after every change: 338 of 338 labels and 42 of 42
+  captions with PyMuPDF, 337, 40 and 41 with `pdftotext`, unchanged.
+
+## Changes of version 1.2.0
+
+Each with a test that fails on the scripts as they were before the change: `tests/test_zh_journals.py` (41
+tests, 39 fail before; the other two guard a new rule against a false positive), `tests/test_caption_labels.py`
+(86 tests, 52 fail before), `tests/test_anchor_support.py` (7 tests, all fail before). The whole suite: 537 tests.
+
+| Change | Seen on |
+| --- | --- |
+| The body size is the size that takes the most room on the pages, in the text before the reference list | Acta Physica Sinica: body 8.0 instead of 10.5, so unfinished body rows were "larger than the body" |
+| One gutter for the document; a page is two-column when four rows in a run have text on both sides of it | CIESC Journal: seven rows in two columns under a figure read as one column; reference numbers read into the left column |
+| Pieces of one line across the gutter are one line | A caption cut where the typeface changes went to three places |
+| Founder's heading face counts as bold; in a line with Chinese characters only they decide | Numbered headings glued to their paragraphs or dropped |
+| The edges of a column are where most rows start and end | One formula that runs past the column made every row "short" |
+| Spaces the extractor reads into decimals and section numbers are closed up; spaces beside Chinese punctuation go | "48. 8 kg", "1. 1 引力场" |
+| A reference heading with a colon is a heading; a reference entry starts at a number that hangs beside it | References in the conclusion section; 137 blocks for 243 entries |
+| A full stop "." after a Chinese character ends a sentence and counts as punctuation | A false warning on every paper of two journals; whole paragraphs as one sentence |
+| A caption in two languages is one block | 202 caption blocks too many |
+| A page whose text runs up the page is read in the frame of that text; a figure page is not filled with OCR noise | A table of 30 rows lost and replaced by noise |
+| A cover sheet of the publisher's site is left out | Titles of other papers in the index |
+| Pieces without a character map are left out; such characters in a few lines do not make the layer "garbled" | One paper fell back to an extractor without fonts |
+| The rules that tell a caption from a sentence: whole words in lower case, Chinese words by what follows them; labels by chapter, appendix letter and Roman numeral; continued tables; no space before a Chinese title | "图5 中间体的结构" and "Fig. 4 Influence of ..." were no captions; 4 sentences of 521 caption blocks were captions |
+| Text after a row that was not read as text is not joined to the text before it | A sentence the paper does not have |
+| With `pdftotext`: Chinese words give a mixed line its size; a line too tall for its letters takes its size from its width; the title the file declares decides between candidates; short cells of a turned page are turned with it | 220 body lines as headings, no title right |
+| The warning `anchor_unsupported` and the line `support:` in `check` | A statement without numbers could cite any block |
+

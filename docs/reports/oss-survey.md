@@ -155,9 +155,10 @@ Depth: read = files opened and cited below; skimmed = headings and descriptions;
 
 ## What the iteration changed
 
-Each change has a test that fails on the scripts as they were before: 27 of the 31 tests of
-`tests/test_review_fixes.py` fail on them, and the 4 that pass are the ones that hold behaviour that
-must not move (measured by running the test file against version 1.0.0, commit c016083 of the public repository).
+Each change has a test that fails on the scripts as they were before: 54 of the 70 tests of
+`tests/test_review_fixes.py` fail on them, and the 16 that pass are the ones that hold behaviour that
+must not move (measured on 2026-12-01 by running the test file against version 1.0.0, commit c016083 of the
+public repository; the file had 31 tests, 27 of them failing there, when this survey was first written).
 
 | From | Change | Test |
 | --- | --- | --- |
@@ -194,3 +195,21 @@ Read in the installed package `@deepseek-ai/dsh` 0.2.2-rc.5 on this machine (not
   cover two columns and floats; three columns stay a known gap
 - L25 (PDFMathTranslate/PDFMathTranslate): Would make the formula test firmer than counting letters; needs
   font names kept per run, and the licence allows the idea only
+
+## Second round, 2026-12-01: six helper readers
+
+The first round was read by one reader. On the user's request six helper agents then read at source level,
+each with one question, and wrote a report with the file and line each lesson rests on. The reports are in
+`docs/reports/oss-notes/`. Their citations are not covered by `tools/check_survey.py`, which checks the 27
+lessons above; they were checked by their writers against local clones.
+
+| Report | Question | Read | Taken into version 1.2.0 | Left |
+| --- | --- | --- | --- | --- |
+| `S1-paper-notes.md` | What do paper-to-notes projects ask of a note that we do not | The paper-to-notes projects of the list above that were cloned; each with a section of its report | Warnings for a card that cites only the abstract, findings without numbers, a term that is not in the paper | Guidance per kind of paper other than review; 16 further mechanical checks |
+| `S2-skill-authoring.md` | How should a Skill be written so that a weak model follows it | The Agent Skills specification and published skill collections (clones `agentskills`, `anthropic-skills` and others named in the report) | `SKILL.md` rewritten: the first step is a literal command, every step names the output that shows it is done | None |
+| `S3-grounding.md` | Can a wrong anchor be found without a model | paper-qa, langextract, instructor, ragas | The warning `anchor_unsupported` and the line `support:` of `check`, with the rule and thresholds the report measured on 345 pairs; the fault "anchor moved elsewhere" | An audit list of the weakest pairs for the model to re-read; a lower threshold for same-language notes |
+| `S4-docling-marker.md` | How do docling and marker order a page and join paragraphs | docling, docling-core, marker | The continuation rule for Latin paragraphs (first round, lesson L19); the idea that a line must not start a block by itself | A reading-order graph for three columns; formula fragments joined by line merging |
+| `S5-mineru-pymupdf4llm.md` | Tables and formulas in MinerU and PyMuPDF4LLM | MinerU, PyMuPDF4LLM, pdfplumber | The table that spans both columns is found from its caption | Text tables without rules; a narrower pattern for math fonts |
+| `S6-scan-bench.md` | Scans and benchmarks of parsers | olmocr, pdf-inspector, OmniDocBench | Running headers of OCR pages by similarity (first round, lesson L20); OCR output is kept only when it reads like text | Word boxes of tesseract for scanned pages |
+
+No code was copied from any of these projects and none of their models is used (decision D28).

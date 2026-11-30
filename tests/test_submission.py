@@ -269,7 +269,10 @@ def test_fault_benchmark_detects_every_injected_fault():
                                   os.path.join(SUBMISSION, "examples", "minimal", "draft.example.json"))
     assert error is None, error
     summary = result["summary"]
-    assert summary["faults_applied"] == len(an_faults.FAULTS) == 17
+    # one of the 18 kinds finds no place in the example: its paper is short and on one subject, so no
+    # block is unrelated to a statement (tests/test_anchor_support.py injects it into a longer paper)
+    assert len(an_faults.FAULTS) == 18 and summary["faults_applied"] == 17
+    assert [row["fault"] for row in result["faults"] if not row["applied"]] == ["anchor_moved_elsewhere"]
     assert summary["faults_detected"] == summary["faults_applied"]
     assert summary["errors_that_block_success"] == summary["error_faults"] == 13
     assert summary["blind_spots_detected"] == 0 and summary["blind_spots_shown"] == 2, \

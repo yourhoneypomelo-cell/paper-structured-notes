@@ -1,0 +1,693 @@
+{
+ "backend": null,
+ "totals": {
+  "papers": 15,
+  "titles": "8/8",
+  "headings_found": "68/69",
+  "headings_extra": 1,
+  "sequence_gaps": 0,
+  "unnumbered_headings": 2,
+  "figures_found": "79/80",
+  "tables_found": "20/20",
+  "labels_missing_all": 1,
+  "labels_extra_all": 1,
+  "labels_doubled": 10,
+  "caption_text": "100/100",
+  "references_found": "228/243",
+  "reference_sections": "15/15",
+  "abstracts": "15/15",
+  "wide_on_two_column_page": 8,
+  "open_end": 130,
+  "starts_with_continuation": 0,
+  "undecodable_blocks": 1,
+  "papers_with_ocr_pages": 0,
+  "papers_with_warnings": 5,
+  "paragraphs": 911,
+  "seconds": 30.7
+ },
+ "papers": [
+  {
+   "id": "hgxb-44573",
+   "seconds": 1.8,
+   "extractor": "pymupdf 1.27.2.3",
+   "blocks": 173,
+   "body_size": 10.5,
+   "problems": [
+    "references: 55 blocks, the paper lists 70",
+    "warning: pages 14 are set at a right angle (a table turned on its side) and were read in the frame of their text"
+   ],
+   "title_ok": true,
+   "sequence_gaps": [],
+   "unnumbered_headings": 0,
+   "figures": {
+    "expected": 20,
+    "found": 20,
+    "missing": [],
+    "extra": [],
+    "doubled": 1
+   },
+   "tables": {
+    "expected": 1,
+    "found": 1,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "caption_text": {
+    "expected": 21,
+    "right": 21
+   },
+   "references": {
+    "expected": 70,
+    "found": 55,
+    "section": true
+   },
+   "paragraphs": 66,
+   "wide_on_two_column_page": 0,
+   "open_end": 3,
+   "starts_with_continuation": 0,
+   "undecodable_blocks": 0,
+   "abstract": true,
+   "ocr_pages": [],
+   "warnings": [
+    "pages 14 are set at a right angle (a table turned on its side) and were read in the frame of their text"
+   ]
+  },
+  {
+   "id": "hgxb-44578",
+   "seconds": 1.6,
+   "extractor": "pymupdf 1.27.2.3",
+   "blocks": 186,
+   "body_size": 10.5,
+   "problems": [
+    "references: 41 blocks, the paper lists 35"
+   ],
+   "title_ok": true,
+   "sequence_gaps": [],
+   "unnumbered_headings": 0,
+   "figures": {
+    "expected": 11,
+    "found": 11,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "tables": {
+    "expected": 9,
+    "found": 9,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "caption_text": {
+    "expected": 20,
+    "right": 20
+   },
+   "references": {
+    "expected": 35,
+    "found": 41,
+    "section": true
+   },
+   "paragraphs": 66,
+   "wide_on_two_column_page": 0,
+   "open_end": 18,
+   "starts_with_continuation": 0,
+   "undecodable_blocks": 0,
+   "abstract": true,
+   "ocr_pages": [],
+   "warnings": []
+  },
+  {
+   "id": "hgxb-44586",
+   "seconds": 1.4,
+   "extractor": "pymupdf 1.27.2.3",
+   "blocks": 114,
+   "body_size": 10.5,
+   "problems": [
+    "Figure 9 has no caption block",
+    "Figure 11 is not in the paper",
+    "references: 42 blocks, the paper lists 33"
+   ],
+   "title_ok": true,
+   "sequence_gaps": [],
+   "unnumbered_headings": 0,
+   "figures": {
+    "expected": 10,
+    "found": 9,
+    "missing": [
+     9
+    ],
+    "extra": [
+     11
+    ],
+    "doubled": 1
+   },
+   "tables": {
+    "expected": 1,
+    "found": 1,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "caption_text": {
+    "expected": 11,
+    "right": 11
+   },
+   "references": {
+    "expected": 33,
+    "found": 42,
+    "section": true
+   },
+   "paragraphs": 25,
+   "wide_on_two_column_page": 0,
+   "open_end": 0,
+   "starts_with_continuation": 0,
+   "undecodable_blocks": 0,
+   "abstract": true,
+   "ocr_pages": [],
+   "warnings": []
+  },
+  {
+   "id": "hgxb-44591",
+   "seconds": 2.1,
+   "extractor": "pymupdf 1.27.2.3",
+   "blocks": 244,
+   "body_size": 10.5,
+   "problems": [
+    "references: 46 blocks, the paper lists 41"
+   ],
+   "title_ok": true,
+   "sequence_gaps": [],
+   "unnumbered_headings": 0,
+   "figures": {
+    "expected": 14,
+    "found": 14,
+    "missing": [],
+    "extra": [],
+    "doubled": 1
+   },
+   "tables": {
+    "expected": 1,
+    "found": 1,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "caption_text": {
+    "expected": 15,
+    "right": 15
+   },
+   "references": {
+    "expected": 41,
+    "found": 46,
+    "section": true
+   },
+   "paragraphs": 102,
+   "wide_on_two_column_page": 0,
+   "open_end": 23,
+   "starts_with_continuation": 0,
+   "undecodable_blocks": 0,
+   "abstract": true,
+   "ocr_pages": [],
+   "warnings": []
+  },
+  {
+   "id": "hgxb-44595",
+   "seconds": 2.0,
+   "extractor": "pymupdf 1.27.2.3",
+   "blocks": 221,
+   "body_size": 10.5,
+   "problems": [
+    "references: 37 blocks, the paper lists 34"
+   ],
+   "title_ok": true,
+   "sequence_gaps": [],
+   "unnumbered_headings": 0,
+   "figures": {
+    "expected": 14,
+    "found": 14,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "tables": {
+    "expected": 8,
+    "found": 8,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "caption_text": {
+    "expected": 22,
+    "right": 22
+   },
+   "references": {
+    "expected": 34,
+    "found": 37,
+    "section": true
+   },
+   "paragraphs": 77,
+   "wide_on_two_column_page": 0,
+   "open_end": 5,
+   "starts_with_continuation": 0,
+   "undecodable_blocks": 0,
+   "abstract": true,
+   "ocr_pages": [],
+   "warnings": []
+  },
+  {
+   "id": "hgxb-44600",
+   "seconds": 1.9,
+   "extractor": "pymupdf 1.27.2.3",
+   "blocks": 151,
+   "body_size": 10.5,
+   "problems": [
+    "references: 37 blocks, the paper lists 30"
+   ],
+   "title_ok": true,
+   "sequence_gaps": [],
+   "unnumbered_headings": 0,
+   "figures": {
+    "expected": 11,
+    "found": 11,
+    "missing": [],
+    "extra": [],
+    "doubled": 2
+   },
+   "tables": {
+    "expected": 0,
+    "found": 0,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "caption_text": {
+    "expected": 11,
+    "right": 11
+   },
+   "references": {
+    "expected": 30,
+    "found": 37,
+    "section": true
+   },
+   "paragraphs": 39,
+   "wide_on_two_column_page": 0,
+   "open_end": 9,
+   "starts_with_continuation": 0,
+   "undecodable_blocks": 0,
+   "abstract": true,
+   "ocr_pages": [],
+   "warnings": []
+  },
+  {
+   "id": "buct-16450",
+   "seconds": 1.9,
+   "extractor": "pymupdf 1.27.2.3",
+   "blocks": 97,
+   "body_size": 10.5,
+   "problems": [
+    "warning: 27 pieces of text are set in a font without a character map (labels inside figures, signs of formulas); they c"
+   ],
+   "sequence_gaps": [],
+   "unnumbered_headings": 0,
+   "figures": {
+    "expected": null,
+    "found": 1,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "tables": {
+    "expected": null,
+    "found": 1,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "references": {
+    "expected": null,
+    "found": 16,
+    "section": true
+   },
+   "paragraphs": 39,
+   "wide_on_two_column_page": 0,
+   "open_end": 14,
+   "starts_with_continuation": 0,
+   "undecodable_blocks": 0,
+   "abstract": true,
+   "ocr_pages": [],
+   "warnings": [
+    "27 pieces of text are set in a font without a character map (labels inside figures, signs of formulas); they could not be read and were left out"
+   ]
+  },
+  {
+   "id": "buct-16470",
+   "seconds": 2.1,
+   "extractor": "pymupdf 1.27.2.3",
+   "blocks": 148,
+   "body_size": 10.5,
+   "problems": [
+    "warning: 193 pieces of text are set in a font without a character map (labels inside figures, signs of formulas); they "
+   ],
+   "sequence_gaps": [],
+   "unnumbered_headings": 0,
+   "figures": {
+    "expected": null,
+    "found": 8,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "tables": {
+    "expected": null,
+    "found": 14,
+    "missing": [],
+    "extra": [],
+    "doubled": 1
+   },
+   "references": {
+    "expected": null,
+    "found": 20,
+    "section": true
+   },
+   "paragraphs": 43,
+   "wide_on_two_column_page": 0,
+   "open_end": 5,
+   "starts_with_continuation": 0,
+   "undecodable_blocks": 1,
+   "abstract": true,
+   "ocr_pages": [],
+   "warnings": [
+    "193 pieces of text are set in a font without a character map (labels inside figures, signs of formulas); they could not be read and were left out"
+   ]
+  },
+  {
+   "id": "buct-16480",
+   "seconds": 1.7,
+   "extractor": "pymupdf 1.27.2.3",
+   "blocks": 134,
+   "body_size": 10.5,
+   "problems": [
+    "warning: part of the text layer could not be decoded (symbols set in special fonts, mostly formulas): quote numbers and",
+    "warning: 216 pieces of text are set in a font without a character map (labels inside figures, signs of formulas); they "
+   ],
+   "title_ok": true,
+   "sequence_gaps": [],
+   "unnumbered_headings": 0,
+   "figures": {
+    "expected": null,
+    "found": 13,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "tables": {
+    "expected": null,
+    "found": 3,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "references": {
+    "expected": null,
+    "found": 26,
+    "section": true
+   },
+   "paragraphs": 41,
+   "wide_on_two_column_page": 0,
+   "open_end": 5,
+   "starts_with_continuation": 0,
+   "undecodable_blocks": 0,
+   "abstract": true,
+   "ocr_pages": [],
+   "warnings": [
+    "part of the text layer could not be decoded (symbols set in special fonts, mostly formulas): quote numbers and symbols only where the text reads cleanly",
+    "216 pieces of text are set in a font without a character map (labels inside figures, signs of formulas); they could not be read and were left out"
+   ]
+  },
+  {
+   "id": "buct-16492",
+   "seconds": 2.0,
+   "extractor": "pymupdf 1.27.2.3",
+   "blocks": 238,
+   "body_size": 10.5,
+   "problems": [
+    "paragraph wider than a column on a two-column page: B046 p5 丁苯橡胶（SBR）、粉末 改善低温性能、黏性、玻璃化转变温度",
+    "paragraph wider than a column on a two-column page: B047 p5 苯乙烯-丁二烯-苯乙烯 SBS 改性，高温性能可提 需注意与",
+    "paragraph wider than a column on a two-column page: B048 p5 应用最广） 右，黏度提高40%。 的沥青。 性能［49］。高",
+    "paragraph wider than a column on a two-column page: B049 p5 改性剂 （EVA）、聚氯乙烯 阻隔氧气和水分渗 有限；需与橡"
+   ],
+   "title_ok": true,
+   "sequence_gaps": [],
+   "unnumbered_headings": 0,
+   "figures": {
+    "expected": null,
+    "found": 0,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "tables": {
+    "expected": null,
+    "found": 6,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "references": {
+    "expected": null,
+    "found": 111,
+    "section": true
+   },
+   "paragraphs": 72,
+   "wide_on_two_column_page": 4,
+   "open_end": 1,
+   "starts_with_continuation": 0,
+   "undecodable_blocks": 0,
+   "abstract": true,
+   "ocr_pages": [],
+   "warnings": []
+  },
+  {
+   "id": "cje-2026.04.04.001",
+   "seconds": 2.4,
+   "extractor": "pymupdf 1.27.2.3",
+   "blocks": 148,
+   "body_size": 10.5,
+   "problems": [
+    "warning: page 1 is a cover sheet added by the publisher's site (the citation and a list of other articles); it is not p",
+    "warning: 7 pieces of text are set in a font without a character map (labels inside figures, signs of formulas); they co"
+   ],
+   "headings": {
+    "expected": 18,
+    "found": 18,
+    "extra": 0
+   },
+   "sequence_gaps": [],
+   "unnumbered_headings": 0,
+   "figures": {
+    "expected": null,
+    "found": 8,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "tables": {
+    "expected": null,
+    "found": 4,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "references": {
+    "expected": null,
+    "found": 11,
+    "section": true
+   },
+   "paragraphs": 61,
+   "wide_on_two_column_page": 0,
+   "open_end": 13,
+   "starts_with_continuation": 0,
+   "undecodable_blocks": 0,
+   "abstract": true,
+   "ocr_pages": [],
+   "warnings": [
+    "page 1 is a cover sheet added by the publisher's site (the citation and a list of other articles); it is not part of the paper and was left out",
+    "7 pieces of text are set in a font without a character map (labels inside figures, signs of formulas); they could not be read and were left out"
+   ]
+  },
+  {
+   "id": "cje-20260717",
+   "seconds": 1.8,
+   "extractor": "pymupdf 1.27.2.3",
+   "blocks": 169,
+   "body_size": 10.5,
+   "problems": [
+    "unnumbered heading in a numbered paper: 其中，wi 为插值权重系数； x − x i 为目标插值点x 与已知测点xi 之间的欧氏距离；基函数"
+   ],
+   "sequence_gaps": [],
+   "unnumbered_headings": 1,
+   "figures": {
+    "expected": null,
+    "found": 12,
+    "missing": [],
+    "extra": [],
+    "doubled": 3
+   },
+   "tables": {
+    "expected": null,
+    "found": 3,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "references": {
+    "expected": null,
+    "found": 37,
+    "section": true
+   },
+   "paragraphs": 53,
+   "wide_on_two_column_page": 0,
+   "open_end": 7,
+   "starts_with_continuation": 0,
+   "undecodable_blocks": 0,
+   "abstract": true,
+   "ocr_pages": [],
+   "warnings": []
+  },
+  {
+   "id": "aps-20260683",
+   "seconds": 2.7,
+   "extractor": "pymupdf 1.27.2.3",
+   "blocks": 145,
+   "body_size": 10.5,
+   "problems": [
+    "heading extra: INSTRUMENTATION AND MEASUREMENT • COVER ARTICLE",
+    "paragraph wider than a column on a two-column page: B135 p11 Development of the high-temper",
+    "paragraph wider than a column on a two-column page: B136 p11 ZHOU Xiaopeng ^1)2) LIU Xin ^3",
+    "paragraph wider than a column on a two-column page: B142 p11 Precision spectroscopy of high"
+   ],
+   "headings": {
+    "expected": 13,
+    "found": 13,
+    "extra": 1
+   },
+   "sequence_gaps": [],
+   "unnumbered_headings": 1,
+   "figures": {
+    "expected": null,
+    "found": 8,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "tables": {
+    "expected": null,
+    "found": 3,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "references": {
+    "expected": null,
+    "found": 27,
+    "section": true
+   },
+   "paragraphs": 56,
+   "wide_on_two_column_page": 3,
+   "open_end": 6,
+   "starts_with_continuation": 0,
+   "undecodable_blocks": 0,
+   "abstract": true,
+   "ocr_pages": [],
+   "warnings": []
+  },
+  {
+   "id": "aps-20260829",
+   "seconds": 2.8,
+   "extractor": "pymupdf 1.27.2.3",
+   "blocks": 150,
+   "body_size": 10.5,
+   "problems": [],
+   "headings": {
+    "expected": 11,
+    "found": 11,
+    "extra": 0
+   },
+   "sequence_gaps": [],
+   "unnumbered_headings": 0,
+   "figures": {
+    "expected": null,
+    "found": 8,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "tables": {
+    "expected": null,
+    "found": 2,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "references": {
+    "expected": null,
+    "found": 21,
+    "section": true
+   },
+   "paragraphs": 74,
+   "wide_on_two_column_page": 0,
+   "open_end": 15,
+   "starts_with_continuation": 0,
+   "undecodable_blocks": 0,
+   "abstract": true,
+   "ocr_pages": [],
+   "warnings": []
+  },
+  {
+   "id": "crad-202660306",
+   "seconds": 2.5,
+   "extractor": "pymupdf 1.27.2.3",
+   "blocks": 257,
+   "body_size": 9.5,
+   "problems": [
+    "heading missing: 作者贡献声明",
+    "paragraph wider than a column on a two-column page: B109 p7 注：“/”左侧表示将中性样本归为积极，右侧表示将中性样本删除"
+   ],
+   "headings": {
+    "expected": 27,
+    "found": 26,
+    "extra": 0
+   },
+   "sequence_gaps": [],
+   "unnumbered_headings": 0,
+   "figures": {
+    "expected": null,
+    "found": 8,
+    "missing": [],
+    "extra": [],
+    "doubled": 0
+   },
+   "tables": {
+    "expected": null,
+    "found": 11,
+    "missing": [],
+    "extra": [],
+    "doubled": 1
+   },
+   "references": {
+    "expected": null,
+    "found": 41,
+    "section": true
+   },
+   "paragraphs": 97,
+   "wide_on_two_column_page": 1,
+   "open_end": 6,
+   "starts_with_continuation": 0,
+   "undecodable_blocks": 0,
+   "abstract": true,
+   "ocr_pages": [],
+   "warnings": []
+  }
+ ]
+}
