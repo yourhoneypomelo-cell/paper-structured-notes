@@ -35,9 +35,15 @@ those records and the scratch folder `.tmp/` are not part of the public reposito
 | Notes against pages | The 14 claims of an earlier trial run that cite pages 3 and 5 of the Chinese journal paper, read against those two page images | Every part that cites these two pages says what the page says and points to the right place: 12 claims wholly, 2 in the parts that cite these pages (their other parts cite pages not looked at). 1 quote, the formula, is not what the page shows | 14 claims of one run on two pages; the run is of version 1.0.0 and its writer was a stronger model than DeepSeek |
 | Whole run | DeepSeek Harness with the evaluation model | Not done | Everything that depends on the model |
 
-Page images looked at: the Chinese journal paper (arXiv:2512.18979) pages 1 to 3 and 5; arXiv:2212.10560
-page 6; arXiv:2404.02905 page 2, before and after the change; MACE (arXiv:2206.07697) pages 4 and 8; the
-Traditional Chinese review (arXiv:2512.24678) page 7. The pictures are scratch files and are not kept;
+Page images looked at:
+
+- the Chinese journal paper (arXiv:2512.18979), pages 1 to 3 and 5
+- arXiv:2212.10560, page 6
+- arXiv:2404.02905, page 2, before and after the change
+- MACE (arXiv:2206.07697), pages 4 and 8
+- the Traditional Chinese review (arXiv:2512.24678), page 7
+
+The pictures are scratch files and are not kept.
 `python tools/page_overlay.py --pdf paper.pdf --out DIR` draws them again.
 
 ## Independent corpus: 21 arXiv papers, 10 to 102 pages

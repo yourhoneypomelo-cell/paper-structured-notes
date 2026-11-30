@@ -18,11 +18,15 @@ those records and the scratch folder `.tmp/` are not part of the public reposito
 - One finding concerns loading, not quality: the Agent Skills specification asks the frontmatter name to be
   the folder name, and the contest installs the Skill in `/skills/weekly-skill`. The name is now `weekly-skill`
   (decision D25).
-- No project does what this Skill does in the way it does it. The paper-to-notes projects verify that a
-  reference to a section or page exists; none copies the quote by program or checks the numbers of a note
-  against its evidence. The parsers that read layout best do it with models that the evaluation sandbox
-  cannot download.
-- No code was copied (decision D28). Four of the projects read carry AGPL or added terms.
+- In the two paper-to-notes projects read at source level I found no program that copies the quote or
+  compares the numbers of a note with the source. DeepPaperNote checks that the section or page a plan
+  cites exists, and that a results section holds numbers at all (`lint_note.py`, `has_number_token`).
+  dailypaper-skills leaves grounding to the prompt. The two skimmed collections were not searched for this.
+- The parsers that read layout best (docling, marker, MinerU) do it with layout models. A Skill is at most
+  50 text files and 2 MB, so they cannot be bundled, and whether the evaluation sandbox could fetch them
+  inside a 900-second run is not known. Their rule-based parts were read for ideas instead.
+- No code was copied (decision D28). Of the projects read, PDFMathTranslate is AGPL and MinerU adds terms
+  to Apache 2.0; pymupdf4llm and Zotero AI Butler, which were only measured, are AGPL too.
 
 ## How it was done, and its limits
 
@@ -36,8 +40,8 @@ those records and the scratch folder `.tmp/` are not part of the public reposito
 Limits, stated plainly:
 
 - "Read at source level" means the files named in the lessons, not whole repositories. DeepPaperNote was read
-  most widely (its skill file, type profiles, rubric, evaluator prompt, expectation files and text extraction);
-  of docling, MinerU, langextract, paper-qa, olmOCR and pdf-inspector one to three files each.
+  most widely: its skill file, type profiles, rubric, evaluator prompt, expectation files and text extraction.
+  Of docling, MinerU, langextract, paper-qa, olmOCR and pdf-inspector one to three files each were read.
 - Cloned and not opened: pymupdf4llm, liteparse, the GROBID guidelines, OmniDocBench, instructor, ragas,
   Zotero AI Butler, pdfplumber, docling-core. They are in the table as measured only.
 - Six helper agents were to read the sources in parallel. They could not be started in this session, so
@@ -180,8 +184,13 @@ Read in the installed package `@deepseek-ai/dsh` 0.2.2-rc.5 on this machine (not
 
 ## Left for later
 
-- L06 (917Dhj/DeepPaperNote): Rule taken for the review. The blinded pair itself could not be run: no helper agent could be started
-- L11 (huangkiki/dailypaper-skills): A list in check of figures and tables that no note cites would serve the same end; not built, because under 900 seconds it could push the model to cite everything
-- L17 (Future-House/paper-qa): Crops of a table or a formula for a model that can see would answer the formula defect below; not built
-- L22 (docling-project/docling): It orders any number of columns. Here the gutter split and the new side bands cover two columns and floats; three columns stay a known gap
-- L25 (PDFMathTranslate/PDFMathTranslate): Would make the formula test firmer than counting letters; needs font names kept per run, and the licence allows the idea only
+- L06 (917Dhj/DeepPaperNote): Rule taken for the review. The blinded pair itself could not be run: no helper
+  agent could be started
+- L11 (huangkiki/dailypaper-skills): A list in check of figures and tables that no note cites would serve the
+  same end; not built, because under 900 seconds it could push the model to cite everything
+- L17 (Future-House/paper-qa): Crops of a table or a formula for a model that can see would answer the formula
+  defect below; not built
+- L22 (docling-project/docling): It orders any number of columns. Here the gutter split and the new side bands
+  cover two columns and floats; three columns stay a known gap
+- L25 (PDFMathTranslate/PDFMathTranslate): Would make the formula test firmer than counting letters; needs
+  font names kept per run, and the licence allows the idea only
