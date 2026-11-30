@@ -24,6 +24,18 @@ python bench/run_case.py --case bench/cases/mace --condition base  --name mace-b
 ```
 
 需要 `dsh` 在 PATH 上，以及它所用模型的凭据（环境变量，见 DeepSeek Harness 的文档）。
+
+换用 OpenAI 兼容网关上的模型：
+
+```bash
+python bench/run_case.py --condition skill --gateway bohrium --check-config   # 只检查配置，不发请求
+python bench/run_case.py --case bench/cases/mace --condition skill --gateway bohrium
+python bench/run_case.py --case bench/cases/mace --condition skill \
+    --base-url https://gateway.example/v1 --key-env GATEWAY_API_KEY --model my-model
+```
+
+密钥由 Harness 从 `--key-env` 指定的环境变量里读，脚本只传变量名，不读、不写、不打印密钥。
+用网关时，脚本会把 DeepSeek 自己的凭据从这次运行的环境里拿掉，配置错了就失败，不会记到别的账户上。
 每次运行的目录里有 `input/`、`work/`、`output/`、`events.jsonl`（Harness 的事件流）、`stderr.txt` 和
 `run.json`（用时、模型请求数、工具调用数、是否加载了 Skill、`result.json` 是否存在及大小）。
 

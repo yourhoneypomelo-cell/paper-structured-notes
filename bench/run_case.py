@@ -6,8 +6,22 @@ The run mirrors the contest: the same case folder, the same prompt and the same 
 conditions; only the Skill differs. The Skill is offered through `customSkillDirs`, with the default
 skill roots switched off, so nothing else on this machine leaks into either condition.
 
-    python bench/run_case.py --case bench/cases/bert --condition skill --name bert-skill-1
-    python bench/run_case.py --case bench/cases/bert --condition base  --name bert-base-1
+    python bench/run_case.py --case bench/cases/mace --condition skill --name mace-skill-1
+    python bench/run_case.py --case bench/cases/mace --condition base  --name mace-base-1
+
+By default the harness uses its own model settings. A model behind an OpenAI-compatible gateway is
+chosen with --base-url, --key-env and --model, or with a preset:
+
+    python bench/run_case.py --case bench/cases/mace --condition skill --gateway bohrium
+
+The key is read by the harness from the environment variable that --key-env names. This script
+passes the name only: no key value is read, written or printed here. With a gateway the DeepSeek
+credentials are taken out of the run's environment, so a wrong setting fails instead of charging
+another account.
+
+    python bench/run_case.py --condition skill --gateway bohrium --check-config
+
+prints whether the composed harness configuration names the provider and the model, and sends nothing.
 
 Each run folder holds input/, work/, output/, events.jsonl (the harness event stream), stderr.txt and
 run.json (wall time, model steps, tool calls, exit code). Nothing here is part of the submission.
@@ -27,6 +41,14 @@ DEFAULT_RUNS = os.path.join(ROOT, ".tmp", "runs")
 SKILL_SRC = os.path.join(ROOT, "submission")
 BUDGET_SECONDS = 900
 BUDGET_REQUESTS = 64
+BUDGET_TOKENS = 16384   # per response, reasoning included
+# Presets for --gateway: an OpenAI-compatible endpoint, the variable that holds its key, a default model.
+GATEWAYS = {
+    "bohrium": {"provider": "bohrium-gateway", "base_url": "https://open.bohrium.com/openapi/model-gateway/v1",
+                "key_env": "BOHRIUM_MODEL_KEY", "model": "Qwen3.8-27B", "api": "openai-completions"},
+}
+# Credentials of the harness's own route; removed from a run that is meant to use a gateway.
+DEEPSEEK_ENV = ("DEEPSEEK_API_KEY", "DEEPSEEK_BASE_URL", "DEEPSEEK_MODEL", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 
 PROMPT = u"""你在一个评测容器里完成一个科研阅读案例。
 
@@ -47,13 +69,28 @@ def find_dsh():
     return None
 
 
-def write_patch(path, skills_root):
-    """Harness patch: only the given skill root is visible (or none)."""
+def write_patch(path, skills_root, provider=None):
+    """Harness patch: only the given skill root is visible (or none), and the model route if one is given.
+
+    `provider` is a dict with provider, base_url, api, key_env and model. The patch names the
+    environment variable of the key, never its value.
+    """
     lines = ["- id: skill-filesystem", "  config:", "    includeDefaultRoots: false", "    watch: false"]
     if skills_root:
         lines += ["    customSkillDirs:", "      - '%s'" % skills_root.replace("\\", "/")]
     else:
         lines += ["    customSkillDirs: []"]
+    if provider:
+        # Most OpenAI-compatible gateways refuse the developer role and max_completion_tokens
+        # (DeepSeek Harness guide, "Request compatibility"), so both are set to the plain forms.
+        lines += ["- id: llm-pi-ai", "  config:", "    providers:", "      %s:" % provider["provider"],
+                  "        apiKeyEnv: %s" % provider["key_env"], "        api: %s" % provider["api"],
+                  "        baseURL: '%s'" % provider["base_url"], "        compat:",
+                  "          supportsDeveloperRole: false", "          maxTokensField: max_tokens",
+                  "        models:", "          - id: '%s'" % provider["model"],
+                  "            maxTokens: %d" % BUDGET_TOKENS,
+                  "- id: agent-default-model", "  config:", "    provider: %s" % provider["provider"],
+                  "    model: '%s'" % provider["model"]]
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(lines) + "\n")
 
@@ -102,9 +139,41 @@ def summarize_events(path):
     return stats
 
 
+def check_config(dsh, provider):
+    """Compose the harness configuration with the patch and say what it names. Sends no request."""
+    import tempfile
+    folder = tempfile.mkdtemp(prefix="bench-config-")
+    try:
+        patch = os.path.join(folder, "patch.yml")
+        write_patch(patch, None, provider)
+        done = subprocess.run([dsh, "--profile", "headless", "--patch", patch, "--dump-config"],
+                              capture_output=True, text=True, encoding="utf-8", errors="replace")
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    text = done.stdout or ""
+    if done.returncode != 0 or not text.strip():
+        print("CONFIG FAIL: the harness did not compose the configuration (exit %s)" % done.returncode)
+        print((done.stderr or "").strip()[:600])
+        return 1
+    if not provider:
+        print("CONFIG OK: the harness composes its configuration; no gateway was asked for")
+        return 0
+    wanted = [("provider", "provider: %s" % provider["provider"]), ("model", provider["model"]),
+              ("base URL", provider["base_url"]), ("key variable", "apiKeyEnv: %s" % provider["key_env"]),
+              ("protocol", "api: %s" % provider["api"])]
+    absent = [label for label, needle in wanted if needle not in text]
+    if absent:
+        print("CONFIG FAIL: the composed configuration does not name the %s" % ", ".join(absent))
+        return 1
+    print("CONFIG OK: default model %s of provider %s at %s (%s), key from the variable %s (%s)" % (
+        provider["model"], provider["provider"], provider["base_url"], provider["api"], provider["key_env"],
+        "set" if os.environ.get(provider["key_env"]) else "not set"))
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--case", required=True, help="case folder that contains input/")
+    parser.add_argument("--case", help="case folder that contains input/")
     parser.add_argument("--condition", choices=["skill", "base"], required=True)
     parser.add_argument("--name", help="run name (default: <case>-<condition>-<time>)")
     parser.add_argument("--runs", default=DEFAULT_RUNS, help="folder that receives the run folders")
@@ -113,11 +182,38 @@ def main():
     parser.add_argument("--permission-mode", default="danger-full-access",
                         help="harness permission preset; the container of the contest runs unrestricted")
     parser.add_argument("--model", help="model id for the harness (default: the profile's default)")
+    parser.add_argument("--gateway", choices=sorted(GATEWAYS), help="preset of an OpenAI-compatible gateway")
+    parser.add_argument("--base-url", help="base URL of an OpenAI-compatible endpoint")
+    parser.add_argument("--key-env", help="name of the environment variable that holds the key of that endpoint")
+    parser.add_argument("--provider-id", default="bench-gateway", help="provider id used in the harness config")
+    parser.add_argument("--api", default="openai-completions",
+                        choices=["openai-completions", "openai-responses", "anthropic-messages", "google-generative-ai"])
+    parser.add_argument("--check-config", action="store_true",
+                        help="compose the harness configuration, say what it names, send nothing")
     args = parser.parse_args()
+    provider = None
+    if args.gateway or args.base_url:
+        preset = dict(GATEWAYS[args.gateway]) if args.gateway else {"provider": args.provider_id, "api": args.api}
+        provider = {"provider": preset["provider"], "api": preset.get("api") or args.api,
+                    "base_url": args.base_url or preset.get("base_url"),
+                    "key_env": args.key_env or preset.get("key_env"), "model": args.model or preset.get("model")}
+        absent = [k for k in ("base_url", "key_env", "model") if not provider[k]]
+        if absent:
+            print("a gateway run needs --base-url, --key-env and --model (missing: %s)" % ", ".join(absent))
+            return 2
+    if not args.case and not args.check_config:
+        print("--case is required")
+        return 2
 
     dsh = find_dsh()
     if not dsh:
         print("dsh (DeepSeek Harness) is not on PATH")
+        return 2
+    if args.check_config:
+        return check_config(dsh, provider)
+    if provider and not os.environ.get(provider["key_env"]):
+        print("the environment variable %s is not set; set it to the key of %s and run again" % (
+            provider["key_env"], provider["base_url"]))
         return 2
     case_dir = os.path.abspath(args.case)
     src_input = os.path.join(case_dir, "input")
@@ -138,7 +234,7 @@ def main():
         shutil.copytree(os.path.abspath(args.skill), os.path.join(skills_root, "weekly-skill"),
                         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     patch = os.path.join(run_dir, "patch.yml")
-    write_patch(patch, skills_root)
+    write_patch(patch, skills_root, provider)
     prompt = PROMPT.format(input=os.path.join(run_dir, "input"), work=os.path.join(run_dir, "work"),
                            output=os.path.join(run_dir, "output"))
     with open(os.path.join(run_dir, "prompt.txt"), "w", encoding="utf-8", newline="\n") as fh:
@@ -153,7 +249,10 @@ def main():
     base = env.get("DEEPSEEK_BASE_URL", "").rstrip("/")
     if base in ("https://api.deepseek.com", "https://api.deepseek.com/v1"):
         env["DEEPSEEK_BASE_URL"] = "https://api.deepseek.com/anthropic"
-    if args.model:
+    if provider:
+        for name in DEEPSEEK_ENV:   # a gateway run must not fall back to another account
+            env.pop(name, None)
+    elif args.model:
         env["DEEPSEEK_MODEL"] = args.model
     events = os.path.join(run_dir, "events.jsonl")
     started = time.time()
@@ -182,7 +281,11 @@ def main():
         "result_json_bytes": os.path.getsize(result_path) if os.path.isfile(result_path) else 0,
         "output_files": sorted(os.listdir(os.path.join(run_dir, "output"))),
         "harness": "dsh " + subprocess.run([dsh, "--version"], capture_output=True, text=True).stdout.strip(),
-        "permission_mode": args.permission_mode, "model": args.model or "profile default",
+        "permission_mode": args.permission_mode,
+        "model": provider["model"] if provider else (args.model or "profile default"),
+        "provider": provider["provider"] if provider else "profile default",
+        "base_url": provider["base_url"] if provider else None,
+        "key_env": provider["key_env"] if provider else None,
     }
     with open(os.path.join(run_dir, "run.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(summary, fh, ensure_ascii=False, indent=2)
