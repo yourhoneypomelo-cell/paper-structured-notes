@@ -212,6 +212,14 @@ def compute_status(case, index, draft, report, early=False):
         if state == "success" and required and declared * 2 >= required:
             state = "cannot_determine"
             reasons.append(u"%d 个必填字段中有 %d 个原文未提供依据" % (required, declared))
+        # what a paper is made of cannot be "not reported": such a declaration needs a person
+        core = [decl["field"][5:] for decl in (report["missing"] if report else [])
+                if decl["kind"] == "not_reported"
+                and decl["field"] in ("card.research_question", "card.methods", "card.main_findings", "card.conclusions")]
+        if core:
+            reasons.append(u"论文卡片的核心字段（%s）被声明为原文未报告，需人工确认" % u"、".join(core))
+            if state == "success":
+                state = "partial"
         guided = draft.get("_guided") if isinstance(draft.get("_guided"), dict) else {}
         kept = list(guided.get("by_program") or [])
         if kept:

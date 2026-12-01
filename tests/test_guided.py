@@ -380,6 +380,90 @@ def test_not_reported_is_sent_back_once_when_a_searched_word_stands_in_the_paper
     assert guide_of(zh_case)["source"]["card"] == "model"
 
 
+PAPER_EN = u"""# Cobalt catalysts for low-temperature Fischer-Tropsch synthesis
+
+Wei Zhang, Na Li
+
+## Abstract
+
+We study alumina-supported cobalt catalysts for Fischer-Tropsch synthesis (FTS). The best catalyst reaches a CO conversion of 87.5% at 240 °C. The C5+ selectivity is 81.2%.
+
+## 1 Introduction
+
+Fischer-Tropsch synthesis converts syngas into liquid hydrocarbons. Recently, several groups have reported conversions below 70% under similar conditions. We ask whether smaller cobalt particles raise the conversion without a loss of selectivity.
+
+## 2 Methods
+
+The catalysts were prepared by incipient wetness impregnation with a cobalt loading of 15 wt%. The samples were calcined at 350 °C for 4 h. The reaction ran in a fixed-bed reactor at 2.0 MPa and a space velocity of 3600 h-1.
+
+## 3 Results
+
+The 9 nm catalyst gives the highest CO conversion, 87.5% at 240 °C. At 220 °C the conversion falls to 61.3%. A limitation of this study is that stability was followed for 120 h only.
+
+## 4 Conclusion
+
+A cobalt particle size of 9 nm gives the highest conversion while the C5+ selectivity stays above 80%.
+
+## References
+
+[1] Q. Wang. Progress in cobalt catalysts. J. Chem. Eng., 2020.
+"""
+
+
+def test_core_card_fields_get_a_candidate_and_are_never_proposed_as_not_reported(make_case):
+    """Question, methods, findings and conclusions are what a paper is made of. A weak model keeps what it is
+    shown, so 'not reported' is proposed only for what a paper may truly lack."""
+    case = make_case(paper=PAPER_EN)
+    case.run("prepare")
+    card = json.load(io.open(os.path.join(case.an, "baseline.json"), encoding="utf-8"))["notes"]["card"]
+    assert "incipient wetness" in card["methods"], card["methods"]
+    assert "calcined" in card["data_materials"] or "catalysts" in card["data_materials"], card["data_materials"]
+    assert "2.0 MPa" in card["key_conditions"], card["key_conditions"]
+    assert card["main_findings"] and all("Recently" not in item for item in card["main_findings"])
+    assert any("stability was followed" in item for item in card["limitations"])
+    bare = make_case(paper=u"# 一篇很短的文章\n\n## 摘要\n\n这里只有一句话，没有任何线索词可以用来判断。\n\n## 1 正文\n\n第二句话同样平平无奇，什么也看不出来。\n")
+    bare.run("prepare")
+    code, out = bare.run("step")
+    for _ in range(8):
+        if u"步（card）" in out:
+            break
+        code, out = bare.run("step", "--skip")
+    body = command_body(out)
+    for label in (u"方法", u"主要发现"):
+        line = next(l for l in body.split("\n") if l.startswith(label + u"："))
+        assert u"未报告" not in line, line
+    assert re.search(u"局限：\n- 未报告（查过：", body), body
+
+
+def test_core_card_field_declared_not_reported_keeps_the_result_from_success(zh_case, handed):
+    units = [u["id"] for u in guide_of(zh_case)["units"]]
+    code, out = zh_case.run("step")
+    for unit in units:
+        body = as_a_model_would(zh_case, command_body(out), "section" if unit.startswith("u") else unit)
+        if unit == "card":
+            body = re.sub(u"(?m)^方法：.*$", u"方法：未报告（查过：方法、采用）", body)
+        code, out = hand_in(zh_case, handed, body)
+        if u"只这一次机会" in out:
+            code, out = hand_in(zh_case, handed, command_body(out))
+    zh_case.run("finalize")
+    result = zh_case.result()
+    assert result["status"] == "partial"
+    assert any(u"核心字段（methods）" in reason for reason in result["status_detail"]["reasons"]), result["status_detail"]["reasons"]
+
+
+def test_english_notes_get_english_keys_and_colons(make_case, handed):
+    case = make_case(paper=PAPER_EN, task=u"Read the paper and write structured notes. Answer in English.")
+    case.run("prepare")
+    code, out = case.run("step")
+    body = command_body(out)
+    keys = [line.split(":")[0] for line in body.split("\n") if re.match(r"^[a-z ]+:", line)]
+    assert keys == ["points", "summary", "role", "link"], body
+    assert "'points:'" in out and "'summary'" in out, "the rules speak of the keys the command holds"
+    text = body.replace("summary: ", "summary: The section states the problem.").replace("- ", "- Reworded: ")
+    code, out = hand_in(case, handed, text)
+    assert "UNIT u01 OK" in out, out[:300]
+
+
 # ----------------------------------------------------------------------------- time
 
 def test_no_new_unit_when_time_does_not_reach_for_one_more(zh_case):

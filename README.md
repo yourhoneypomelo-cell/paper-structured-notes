@@ -1,6 +1,6 @@
 # AnchorNote：带锚点的论文结构化笔记 Skill
 
-`paper-structured-notes`（产品名 AnchorNote，当前 1.4.1）是一个 Agent Skill：把一篇论文整理成与原文章节对齐、字段齐备、
+`paper-structured-notes`（产品名 AnchorNote，当前 1.4.2）是一个 Agent Skill：把一篇论文整理成与原文章节对齐、字段齐备、
 每条都能回到原文的结构化笔记，并写出案例合同要求的 `result.json`。
 它为 Bohrium Playground 赛题“阅读10｜文献总结与结构化笔记”而写，也可以装进其他支持 Skill 的 Agent 单独使用。
 

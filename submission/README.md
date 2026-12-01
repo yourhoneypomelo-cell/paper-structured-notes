@@ -1,7 +1,7 @@
 # AnchorNote：带锚点的论文结构化笔记 Skill
 
 把一篇论文整理成与原文章节对齐、字段齐备、每条关键笔记都能回到原文位置的结构化笔记。
-产品名 AnchorNote，仓库名 `paper-structured-notes`，版本 1.4.1，面向玻尔 Playground「阅读10｜文献总结与结构化笔记」。
+产品名 AnchorNote，仓库名 `paper-structured-notes`，版本 1.4.2，面向玻尔 Playground「阅读10｜文献总结与结构化笔记」。
 `SKILL.md` 里的 `name` 是 `weekly-skill`：比赛把 Skill 装到 `/skills/weekly-skill`，而 Agent Skills 规范要求
 `name` 与所在目录同名。装到别处时，把目录也叫 `weekly-skill`，或把目录名和 `name` 一起改掉。
 
@@ -247,8 +247,9 @@ python3 scripts/an_faults.py              # 错误注入基准：打印每类错
 
 | 项 | 内容 |
 | --- | --- |
-| 版本 | 1.4.1，2026-12-01 |
+| 版本 | 1.4.2，2026-12-01 |
 | 1.4.0 的变化 | 分步流程成为默认：`prepare` 写出程序自选的完整保底草稿和步骤计划；新命令 `step` 一次带模型做一个单元（原文、写法、一条填好内容的命令），内容随命令经标准输入交回，当场检查并保存结果；`SKILL.md` 从 13.9 KB 减到 7 KB，只讲这一个循环，手写草稿的做法移到 `references/manual-draft.md`；`result.json` 里状态和核对计数紧跟 `case_id`，证据表排在合同字段的最后；`notes.md` 开头加一行核验摘要；`finalize` 末尾打印可直接汇报的 REPORT |
+| 1.4.2 的变化 | 论文卡片的四个核心字段（研究问题、方法、主要发现、结论）程序不再预填“未报告”，没有线索词时按章节位置给候选句；这四个字段被声明为未报告时状态为部分完成。英文论文的线索词补全（prepared、measured、were used 等）；讲前人工作的句子、关键词行不再当作本文的内容。任务要求英文笔记时，每一步的键名和冒号用英文 |
 | 1.4.1 的变化 | `prepare` 单次运行的默认时间预算从 50 秒降到 40 秒：DeepSeek Harness 的一条前台命令在 headless 配置下只有 60 秒，超时会被转入后台；读不完的页照旧在下一次 `prepare` 接着读 |
 | 更早的版本 | 见 `references/changelog.md` |
 | 许可证 | MIT |

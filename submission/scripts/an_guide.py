@@ -30,6 +30,9 @@ FIX_MARK = u"   ← 这一行要改"      # put behind a faulty line when a unit
 CHECK_MARK = u"   ← 核对这一行"    # put behind a line the model is asked to look at once more
 _FIX_MARK = re.compile(u"\\s*(?:←|<-)\\s*(?:这一行要改|核对这一行|fix this line|check this line)\\s*$")
 # Words the program looks for before it proposes "not reported" for a card field (paper's language, English).
+# Card fields a paper may truly lack; the other four (question, methods, findings, conclusions) are what a
+# paper is made of, so the program never proposes "not reported" for them.
+CARD_MAY_BE_ABSENT = ("data_materials", "key_conditions", "limitations", "preconditions")
 CARD_SEARCH = {
     "research_question": (u"本文", u"旨在", u"目的", "aim"),
     "data_materials": (u"数据", u"样本", u"材料", "data"),
@@ -48,11 +51,15 @@ _RESULT = re.compile(u"结果表明|结果显示|研究表明|实验表明|表�
 _PURPOSE = re.compile(u"本文|本研究|本工作|提出|针对|为了|旨在|目的|构建了|建立了|设计了|"
                       u"this (?:paper|work|study|article)|we propose|we present|we introduce|\\baims?\\b|in order to", re.I)
 _METHOD = re.compile(u"采用|利用|基于|通过|方法|模型|算法|实验|测试|制备|合成|表征|仿真|模拟|"
-                     u"using|method|approach|model|algorithm|experiment|simulat", re.I)
-_DATA = re.compile(u"数据|样本|样品|材料|原料|试样|实验对象|来源于|采集|dataset|data set|samples?\\b|corpus|materials?\\b", re.I)
+                     u"using|method|approach|model|algorithm|experiment|simulat|prepared|synthesi[sz]ed|fabricat|measured|"
+                     u"performed|carried out|conducted|trained|evaluated|\\b(?:is|was|were|are) used|we use|employ|"
+                     u"applied|implement|characteri[sz]ed|calculated|computed", re.I)
+_DATA = re.compile(u"数据|样本|样品|材料|原料|试样|实验对象|来源于|采集|dataset|data set|samples?\\b|corpus|materials?\\b|"
+                   u"specimens?\\b|participants?\\b|subjects\\b|collected from|obtained from|benchmark", re.I)
 _CONDITION = re.compile(u"条件下|温度|压力|浓度|比例|配比|转速|时间为|参数|设置为|设定为|阈值|剔除|删除|筛选|纳入|排除|"
                         u"标准化|控制(?:了|变量|研究)|取值|不少于|不低于|至少|"
-                        u"\\bunder\\b|temperature|pressure|ratio|parameter|setting|threshold|exclud|filtered|controll?(?:ed|ing) for", re.I)
+                        u"\\bunder\\b|temperature|pressure|ratio|parameter|setting|threshold|exclud|filtered|controll?(?:ed|ing) for|"
+                        u"\\bat \\d|°C|MPa|wt%|\\brpm\\b|loading|batch size|learning rate|epochs?\\b|for \\d+ ?(?:h|min|s)\\b", re.I)
 _LIMIT = re.compile(u"局限|不足|有待|尚未|未来|仍需|进一步研究|缺点|"
                     u"however|limitation|future work|remains? to|not yet|drawback", re.I)
 _PRECOND = re.compile(u"假设|假定|前提|仅适用于|只适用于|条件下|适用范围|"
@@ -64,7 +71,12 @@ _CITES = re.compile(u"\\[\\d+(?:\\s*[,，\\-–~]\\s*\\d+)*\\]|et al\\.|等人?(
 _OWN = re.compile(u"本文|本研究|本工作|我们|笔者|this (?:paper|work|study|article)|\\bwe\\b|\\bour\\b", re.I)
 # a sentence whose subject is the work before this paper ('传统科研评价…存在不足', 'Existing methods fail to …')
 _EARLIER = re.compile(u"^(?:然而|但是?|尽管|虽然|目前|当前)?[，,]?\\s*(?:传统|现有|已有|以往|既有|前人|上述方法|上述指标|这些方法|此类方法|"
-                      u"existing|previous|prior|traditional|conventional|current (?:methods|approaches))", re.I)
+                      u"recently|existing|previous(?:ly)?|prior|earlier|traditional|conventional|current (?:methods|approaches)|"
+                      u"state-of-the-art)", re.I)
+# a limit that is said of the work before this paper, wherever it stands in the sentence
+_THEIR_LIMIT = re.compile(u"(?:现有|已有|传统|以往|既有|前人)[^，。；]{0,20}(?:局限|不足|缺点|缺陷)|"
+                          u"(?:limitations?|drawbacks?|shortcomings?) of (?:the )?(?:existing|previous|prior|current|traditional|many|most|earlier)|"
+                          u"(?:existing|previous(?:ly published)?|prior|current|traditional) [a-z\\- ]{0,40}(?:limit|drawback|fail|suffer)", re.I)
 _ZH_TERM = re.compile(u"([\u4e00-\u9fff]{2,10})[（(]((?:[A-Za-z][A-Za-z\\- ]{2,50}[,，]\\s*)?[A-Z][A-Za-z0-9\\-]{1,9})[）)]")
 _ABSTRACT_LABEL = re.compile(u"^(?:摘\\s*要|内容摘要|提\\s*要|abstract|summary)\\s*[:：.—–-]*\\s*", re.I)
 _T_INTRO = re.compile(u"引\\s*言|前\\s*言|绪\\s*论|背景|概述|introduction|background", re.I)
@@ -85,7 +97,7 @@ ROLES = {
 }
 CARD_KEYS = OrderedDict([
     ("research_question", (u"研究问题", "research question", "question")),
-    ("data_materials", (u"数据与材料", u"数据材料", u"数据", u"材料", u"样本", "data", "materials")),
+    ("data_materials", (u"数据与材料", u"数据材料", u"数据", u"材料", u"样本", "data and materials", "data", "materials")),
     ("methods", (u"方法", "methods", "method")),
     ("key_conditions", (u"关键条件", u"方法条件", u"条件", "key conditions", "conditions")),
     ("main_findings", (u"主要发现", u"发现", "main findings", "findings")),
@@ -93,6 +105,11 @@ CARD_KEYS = OrderedDict([
     ("limitations", (u"局限", u"局限性", u"不足", "limitations")),
     ("preconditions", (u"成立前提", u"前提", u"前提条件", "preconditions")),
 ])
+# the English key each part of a unit is printed with (every name in CARD_KEYS and SECTION_KEYS is read)
+EN_KEYS = {"points": "points", "summary": "summary", "role": "role", "link": "link",
+           "research_question": "research question", "data_materials": "data and materials", "methods": "methods",
+           "key_conditions": "key conditions", "main_findings": "main findings", "conclusions": "conclusions",
+           "limitations": "limitations", "preconditions": "preconditions"}
 SECTION_KEYS = OrderedDict([
     ("role", (u"作用", "role")), ("summary", (u"概括", u"小结", u"摘要", "summary", "gist")),
     ("points", (u"要点", "points", "key points")), ("link", (u"承接", u"衔接", u"关联", "link")),
@@ -133,10 +150,11 @@ def _usable(text):
         return False
     han = sum(1 for ch in text if u"\u4e00" <= ch <= u"\u9fff")
     if han >= 0.3 * max(1, len(text)):
-        return han >= 12
+        # (a line of keywords is words set side by side: it has none of the small words a sentence is held together with)
+        return han >= 12 and any(ch in text for ch in u"的了是在和与為为對对中及等有將将可以")
     solid = text.replace(" ", "")
     letters = sum(1 for ch in solid if ch.isalpha())
-    return letters >= 35 and letters >= 0.6 * len(solid)
+    return letters >= 25 and letters >= 0.6 * len(solid)
 
 
 def _score(text, first_in_block, order):
@@ -239,7 +257,9 @@ def card_candidates(index, lang="zh"):
                 continue    # what others did or found
             if field in ("research_question", "main_findings", "conclusions") and _LIMIT.search(text):
                 continue    # a limit the authors state is a limitation, not a finding or the conclusion
-            if field == "limitations" and _EARLIER.search(text) and not own:
+            if _EARLIER.search(text) and not own:
+                continue    # a sentence about the work before this paper: its motive, not its content
+            if field == "limitations" and _THEIR_LIMIT.search(text):
                 continue    # what earlier work lacks is the motive of this paper, not its limit
             score = 3.0 - zones.index(zone) + (1.0 if extra is not None and extra.search(text) else 0.0) + (1.0 if own else 0.0)
             scored.append((-score, order, key, block, number, total, text))
@@ -249,9 +269,18 @@ def card_candidates(index, lang="zh"):
             chosen = [(0, order, (block["id"], number), block, number, total, text)
                       for order, zone, block, number, total, text in first]
         if not chosen and field == "conclusions":
-            last = [item for item in pool if item[1] in ("conclusion", "abstract")][-1:]
+            last = [item for item in pool if item[1] in ("conclusion", "abstract") and (item[2]["id"], item[3]) not in used][-1:]
             chosen = [(0, order, (block["id"], number), block, number, total, text)
                       for order, zone, block, number, total, text in last]
+        if not chosen and field == "methods":
+            first = [item for item in pool if item[1] == "method" and (item[2]["id"], item[3]) not in used][:1]
+            chosen = [(0, order, (block["id"], number), block, number, total, text)
+                      for order, zone, block, number, total, text in first]
+        if not chosen and field == "main_findings":
+            some = [item for item in pool if item[1] in ("abstract", "conclusion", "result")
+                    and (item[2]["id"], item[3]) not in used and _NUMBER.search(item[5])][:2]
+            chosen = [(0, order, (block["id"], number), block, number, total, text)
+                      for order, zone, block, number, total, text in some]
         notes = []
         for _, _, key, block, number, total, text in sorted(chosen, key=lambda item: item[1]):
             used.add(key)
@@ -621,7 +650,9 @@ def unit_template(unit, draft, case, lang="zh", index=None, marks=None, soft=())
     (summary, role, link). A card field the program found no sentence for carries 'not reported' with
     the words that were looked for, so that the true answer is also the one that needs no work.
     """
-    key = (lambda name, names: names[0]) if lang == "zh" else (lambda name, names: names[-1])
+    # the keys a unit is printed with: the Chinese ones, or the English ones the English rules speak of
+    key = (lambda name, names: names[0]) if lang == "zh" else (lambda name, names: EN_KEYS.get(name, names[-1]))
+    colon = u"：" if lang == "zh" else u": "
     marks = marks or {}
 
     def flag(line, hit, name=None):
@@ -636,12 +667,12 @@ def unit_template(unit, draft, case, lang="zh", index=None, marks=None, soft=())
             if len(unit["secs"]) > 1:
                 lines.append(u"## %s %s" % (sec, _clip(item.get("title") or u"", 30)))
             points = item.get("points") or []
-            lines.append(flag(u"%s：" % key("points", SECTION_KEYS["points"]), -1 in hits and not points))
+            lines.append(flag(key("points", SECTION_KEYS["points"]) + colon.rstrip(), -1 in hits and not points))
             lines += [flag(u"- %s" % point, k in hits) for k, point in enumerate(points)] or [u"- "]
-            lines.append(flag(u"%s：%s" % (key("summary", SECTION_KEYS["summary"]), item.get("summary") or u""),
+            lines.append(flag(key("summary", SECTION_KEYS["summary"]) + colon + (item.get("summary") or u""),
                               -1 in hits and bool(points)))
-            lines.append(u"%s：%s" % (key("role", SECTION_KEYS["role"]), item.get("role") or u""))
-            lines.append(u"%s：%s" % (key("link", SECTION_KEYS["link"]), item.get("link") or u""))
+            lines.append(key("role", SECTION_KEYS["role"]) + colon + (item.get("role") or u""))
+            lines.append(key("link", SECTION_KEYS["link"]) + colon + (item.get("link") or u""))
     elif unit["kind"] == "card":
         card = draft["notes"]["card"]
         declared = dict((m.get("field"), m) for m in draft.get("missing") or [])
@@ -650,14 +681,14 @@ def unit_template(unit, draft, case, lang="zh", index=None, marks=None, soft=())
             value = card.get(name)
             if is_blank(value):
                 gone = declared.get("card." + name)
-                note = (gone.get("note") if gone else None) or searched_note(name, index, lang)
-                value = [note] if name in CARD_LIST_FIELDS else note
+                note = (gone.get("note") if gone else None) or (searched_note(name, index, lang) if name in CARD_MAY_BE_ABSENT else u"")
+                value = ([note] if note else []) if name in CARD_LIST_FIELDS else note
             if name in CARD_LIST_FIELDS:
                 # (the mark stands on the items: a model that deletes a marked line must not cut the key off)
-                lines.append(u"%s：" % label)
+                lines.append(label + colon.rstrip())
                 lines += [flag(line, name in marks, name) for line in _points_text(value or [])]
             else:
-                lines.append(flag(u"%s：%s" % (label, value or u""), name in marks, name))
+                lines.append(flag(label + colon + (value or u""), name in marks, name))
     elif unit["kind"] == "terms":
         hits = marks.get("terms") or ()
         for k, point in enumerate(draft["notes"]["knowledge_points"] or []):
@@ -679,10 +710,10 @@ def unit_template(unit, draft, case, lang="zh", index=None, marks=None, soft=())
                     value = (u"未报告（查过：%s）" if lang == "zh" else u"not reported (searched: %s)") % (
                         (u"、" if lang == "zh" else u", ").join(terms[:4]))
             if isinstance(value, (list, tuple)):
-                lines.append(u"%s：" % name)
+                lines.append(name + colon.rstrip())
                 lines += [flag(line, name in marks, name) for line in _points_text([v if isinstance(v, str) else str(v) for v in value])]
             else:
-                lines.append(flag(u"%s：%s" % (name, value if isinstance(value, str) else u""), name in marks, name))
+                lines.append(flag(name + colon + (value if isinstance(value, str) else u""), name in marks, name))
     return lines
 
 
