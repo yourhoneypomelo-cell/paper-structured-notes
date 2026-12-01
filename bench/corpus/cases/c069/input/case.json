@@ -1,0 +1,61 @@
+{
+  "case_id": "testset-c069",
+  "paper_path": "materials/review.pdf",
+  "language": "zh",
+  "output_contract": [
+    {
+      "name": "summary",
+      "type": "string",
+      "required": true,
+      "description": "200 字以内摘要"
+    },
+    {
+      "name": "section_notes",
+      "type": "array",
+      "required": true,
+      "description": "按原文章节顺序；每项含 title、role、points"
+    },
+    {
+      "name": "paper_card",
+      "type": "object",
+      "required": true,
+      "description": "完整论文卡片"
+    },
+    {
+      "name": "knowledge_points",
+      "type": "array",
+      "required": true,
+      "description": "关键概念与方法词条"
+    },
+    {
+      "name": "classification_axes",
+      "type": "string",
+      "required": true,
+      "description": "综述的分类轴线与对比维度，带出处"
+    },
+    {
+      "name": "ethics_approval",
+      "type": "string",
+      "required": true,
+      "description": "伦理审查机构名称与批准编号"
+    },
+    {
+      "name": "evidence",
+      "type": "array",
+      "required": true,
+      "description": "原文定位表"
+    },
+    {
+      "name": "uncertainty",
+      "type": "array",
+      "required": true,
+      "description": "未报告与冲突"
+    },
+    {
+      "name": "status",
+      "type": "string",
+      "required": true,
+      "description": "success、partial、cannot_determine 或 refused"
+    }
+  ]
+}

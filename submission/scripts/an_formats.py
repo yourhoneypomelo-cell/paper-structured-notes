@@ -718,6 +718,35 @@ def _strip_md_inline(text):
     return text.replace("`", "")
 
 
+_TOC_ROW = re.compile(r"(?:\.{2,}|…|·{2,}|\s)(\d{1,4}|[ivxlcdm]{1,4})\s*$", re.I)
+
+
+def toc_row(text):
+    """A contents line ends in a page marker and is not a sentence.
+
+    Dot leaders may be written as '....' or as '. . .', and a contents line can be long when
+    several entries were glued into one block.
+    """
+    bare = clean_line(text or "")
+    if not bare:
+        return False
+    leaders = re.search(r"(?:\.\s*){3,}|…|(?:·\s*){3,}", bare) is not None
+    if len(bare) > (240 if leaders else 90):
+        return False
+    if re.search(u"[。！？:;]$", bare):
+        return False
+    if bare.endswith(".") and not leaders:
+        return False
+    if leaders and re.search(r"\d{1,4}\s*$", bare):
+        return True
+    return _TOC_ROW.search(bare) is not None
+
+
+def orcid_heading(text):
+    """A heading that is only the ORCID iD list, not a section of the paper."""
+    return re.match(r"(?i)^orcid(?:\s*®)?(?:\s+ids?)?$", clean_line(text or "")) is not None
+
+
 # ----------------------------------------------------------------------------- HTML and XML
 
 _BLOCK_TAGS = set(["p", "div", "section", "article", "li", "tr", "table", "figcaption", "caption", "pre",
@@ -727,6 +756,9 @@ _BLOCK_TAGS = set(["p", "div", "section", "article", "li", "tr", "table", "figca
 _SKIP_TAGS = set(["script", "style", "nav", "noscript", "svg", "footer", "form", "button", "select", "iframe",
                   "object", "aside", "journal-meta", "permissions", "contrib-group", "aff", "history",
                   "teiheader", "meta", "link"])
+# Void elements have no end tag. Counting them as an open skip region drops every later block.
+_VOID_TAGS = set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param",
+                  "source", "track", "wbr"])
 _HEADING_TAGS = {"h1": 1, "h2": 2, "h3": 3, "h4": 4, "h5": 5, "h6": 6}
 
 
@@ -742,6 +774,10 @@ class _HtmlUnits(HTMLParser):
         self.row = None
         self.in_refs = 0
         self.page_title = None
+        self.frames = []
+        self.article_depth = 0
+        self.article_seen = False
+        self.chrome = 0
 
     def _context(self):
         for tag in reversed(self.stack):
@@ -770,8 +806,19 @@ class _HtmlUnits(HTMLParser):
         elif ctx == "article-title":
             self.units.append(unit("title", text, 0))
         elif ctx == "title":
-            if "sec" in self.stack or "abstract" in self.stack:
-                self.units.append(unit("heading", text, max(1, self.sec_depth)))
+            outer = None
+            for tag in reversed(self.stack):
+                if tag == "title":
+                    continue
+                outer = tag
+                break
+            if outer in ("sec", "app", "abstract"):
+                made = unit("heading", text, max(1, self.sec_depth if outer != "abstract" else 1))
+                made["markup"] = True
+                self.units.append(made)
+            elif outer in ("caption", "fig", "table-wrap", "supplementary-material", "fig-group"):
+                label = caption_label(text)
+                self.units.append(unit("caption", text, None, None, None, ("%s %s" % label) if label else None))
             elif self.page_title is None:
                 self.page_title = text
         elif ctx == "head":
@@ -795,10 +842,25 @@ class _HtmlUnits(HTMLParser):
     def handle_starttag(self, tag, attrs):
         tag = tag.lower()
         if tag in _SKIP_TAGS:
-            self.skip += 1
+            if tag not in _VOID_TAGS:
+                self.skip += 1
             return
         if self.skip:
             return
+        attrs_map = dict((key.lower(), value or "") for key, value in attrs)
+        blob = (attrs_map.get("class") or "") + " " + (attrs_map.get("id") or "")
+        opens_article = tag in ("div", "article", "section", "main") and re.search(
+            r"article[-_ ]?body", blob, re.I) is not None
+        if self.article_seen and self.article_depth == 0 and not opens_article:
+            if tag not in _VOID_TAGS:
+                self.chrome += 1
+            return
+        if opens_article:
+            if not self.article_seen:
+                self.units = []
+                self.buf = []
+                self.article_seen = True
+            self.article_depth += 1
         if tag in _BLOCK_TAGS and not (tag == "label" and self.stack and self.stack[-1] in ("fig", "table-wrap")):
             self._flush()
         if tag == "sec":
@@ -814,13 +876,18 @@ class _HtmlUnits(HTMLParser):
             self.units.append(unit("heading", "Abstract", 1))
         if tag != "br":
             self.stack.append(tag)
+            self.frames.append(opens_article)
 
     def handle_endtag(self, tag):
         tag = tag.lower()
         if tag in _SKIP_TAGS:
-            self.skip = max(0, self.skip - 1)
+            if tag not in _VOID_TAGS:
+                self.skip = max(0, self.skip - 1)
             return
         if self.skip:
+            return
+        if self.chrome:
+            self.chrome = max(0, self.chrome - 1)
             return
         if tag in _BLOCK_TAGS:
             self._flush()
@@ -835,12 +902,40 @@ class _HtmlUnits(HTMLParser):
         if tag in ("ref-list", "listbibl"):
             self.in_refs = max(0, self.in_refs - 1)
         if tag in self.stack:
-            while self.stack and self.stack.pop() != tag:
-                pass
+            while self.stack:
+                popped = self.stack.pop()
+                opened = self.frames.pop() if self.frames else False
+                if opened:
+                    self.article_depth = max(0, self.article_depth - 1)
+                if popped == tag:
+                    break
 
     def handle_data(self, data):
-        if not self.skip and data.strip():
+        if not self.skip and not self.chrome and data.strip():
             self.buf.append(data)
+
+
+_ORCID_HEAD = re.compile(r"(?i)^orcid(?:\s*®)?(?:\s+ids?)?$")
+
+
+def _drop_orcid_blocks(units):
+    """An ORCID heading followed only by iD links is author metadata, not a section."""
+    kept = []
+    index = 0
+    while index < len(units):
+        item = units[index]
+        if item["type"] == "heading" and _ORCID_HEAD.match(item["text"].strip()):
+            nxt = index + 1
+            block = []
+            while nxt < len(units) and units[nxt]["type"] != "heading":
+                block.append(units[nxt])
+                nxt += 1
+            if block and all(re.search(r"orcid\.org/0000-", piece["text"], re.I) for piece in block):
+                index = nxt
+                continue
+        kept.append(item)
+        index += 1
+    return kept
 
 
 def units_from_html(text):
@@ -851,7 +946,7 @@ def units_from_html(text):
         parser._flush()
     except Exception as exc:
         return parser.units, {"warnings": ["HTML parse stopped early: %s" % exc]}
-    units = parser.units
+    units = _drop_orcid_blocks(parser.units)
     merged = []
     for item in units:
         if item["type"] == "table" and merged and merged[-1]["type"] == "table":

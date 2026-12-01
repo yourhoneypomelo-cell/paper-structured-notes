@@ -1,0 +1,7 @@
+{
+  "case_id": "testset-c070",
+  "domain": "agriculture",
+  "paper_path": "materials/review.pdf",
+  "language": "en",
+  "output_contract": "result.json must include `case_id`, `summary`, `section_notes`, `paper_card`, `knowledge_points`, `sample_and_data`, `evidence`, `uncertainty`, `status`."
+}

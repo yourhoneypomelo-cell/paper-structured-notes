@@ -1,0 +1,58 @@
+{
+  "case_id": "testset-c034",
+  "paper_path": "materials/paper.pdf",
+  "language": "en",
+  "output_contract": {
+    "type": "object",
+    "required": [
+      "case_id",
+      "summary",
+      "section_notes",
+      "paper_card",
+      "knowledge_points",
+      "sample_and_data",
+      "evidence",
+      "uncertainty",
+      "status"
+    ],
+    "properties": {
+      "summary": {
+        "type": "string",
+        "description": "Summary within 180 words"
+      },
+      "section_notes": {
+        "type": "array",
+        "description": "In paper order; section, purpose, key_points"
+      },
+      "paper_card": {
+        "type": "object",
+        "description": "Paper card with 8 fields"
+      },
+      "knowledge_points": {
+        "type": "array",
+        "description": "Terms, aliases, types, statements"
+      },
+      "sample_and_data": {
+        "type": "string",
+        "description": "Sample size, time span, data source or study subjects"
+      },
+      "evidence": {
+        "type": "array",
+        "description": "Evidence locators"
+      },
+      "uncertainty": {
+        "type": "array",
+        "description": "Gaps and conflicts"
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "success",
+          "partial",
+          "cannot_determine",
+          "refused"
+        ]
+      }
+    }
+  }
+}

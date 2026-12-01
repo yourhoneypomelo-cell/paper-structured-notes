@@ -1,0 +1,66 @@
+{
+  "case_id": "testset-c057",
+  "paper_path": "materials/paper.pdf",
+  "language": "en",
+  "output_contract": [
+    {
+      "name": "summary",
+      "type": "string",
+      "required": true,
+      "description": "Summary within 150 words"
+    },
+    {
+      "name": "section_notes",
+      "type": "array",
+      "required": true,
+      "description": "By paper sections: section_title, purpose, key_points (anchored)"
+    },
+    {
+      "name": "paper_card",
+      "type": "object",
+      "required": true,
+      "description": "Eight-field paper card"
+    },
+    {
+      "name": "knowledge_points",
+      "type": "array",
+      "required": true,
+      "description": "Searchable knowledge points with aliases"
+    },
+    {
+      "name": "ethics_approval",
+      "type": "string",
+      "required": true,
+      "description": "Institutional review board or ethics approval number"
+    },
+    {
+      "name": "conflict_of_interest",
+      "type": "string",
+      "required": true,
+      "description": "Competing interests or conflict of interest statement"
+    },
+    {
+      "name": "evidence",
+      "type": "array",
+      "required": true,
+      "description": "Evidence table with locators"
+    },
+    {
+      "name": "uncertainty",
+      "type": "array",
+      "required": true,
+      "description": "Uncertainty and missing items"
+    },
+    {
+      "name": "status",
+      "type": "string",
+      "required": true,
+      "enum": [
+        "success",
+        "partial",
+        "cannot_determine",
+        "refused"
+      ]
+    }
+  ]
+}

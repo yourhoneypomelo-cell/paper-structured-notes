@@ -600,9 +600,9 @@ def test_prepare_warns_once_when_the_paper_has_formula_blocks(make_case):
     assert out.count("FORMULAS:") == 1
     # how to note a formula is said in the step that shows one, and by prepare for a hand-written draft
     code, step = case.run("step")
-    assert "equation" in step and u"不要照 equation 块重写公式" in step
+    assert "equation" in step and u"写出公式本体" in step and u"需对照原文核对" in step
     code, manual = case.run("prepare", "--manual")
-    assert manual.count("FORMULAS:") == 1 and u"不要照 equation 块重写公式" in manual
+    assert manual.count("FORMULAS:") == 1 and u"公式本体" in manual and u"需核对" in manual
 
 
 # ----------------------------------------------------------------------------- formulas among the text

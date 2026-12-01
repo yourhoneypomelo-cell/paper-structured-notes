@@ -1,0 +1,55 @@
+{
+  "case_id": "testset-c071",
+  "paper_path": "materials/review.pdf",
+  "language": "zh",
+  "output_contract": [
+    {
+      "name": "summary",
+      "type": "string",
+      "required": true,
+      "description": "200 字以内摘要"
+    },
+    {
+      "name": "section_notes",
+      "type": "array",
+      "required": true,
+      "description": "按论文原有章节顺序的笔记"
+    },
+    {
+      "name": "paper_card",
+      "type": "object",
+      "required": true,
+      "description": "论文卡片"
+    },
+    {
+      "name": "knowledge_points",
+      "type": "array",
+      "required": true,
+      "description": "知识点清单"
+    },
+    {
+      "name": "conflict_of_interest",
+      "type": "string",
+      "required": true,
+      "description": "利益冲突声明"
+    },
+    {
+      "name": "evidence",
+      "type": "array",
+      "required": true,
+      "description": "证据定位表"
+    },
+    {
+      "name": "uncertainty",
+      "type": "array",
+      "required": true,
+      "description": "未报告与不确定项"
+    },
+    {
+      "name": "status",
+      "type": "object",
+      "required": true,
+      "description": "包含状态、原因与核验信息的对象"
+    }
+  ]
+}

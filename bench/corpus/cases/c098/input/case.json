@@ -1,0 +1,60 @@
+{
+  "case_id": "testset-c098",
+  "paper_path": "materials/paper.pdf",
+  "language": "zh",
+  "output_contract": [
+    {
+      "name": "全文概览",
+      "type": "string",
+      "required": true,
+      "description": "150 字以内的全文总结，概括研究问题、方法和主要发现"
+    },
+    {
+      "name": "章节笔记",
+      "type": "array",
+      "required": true,
+      "description": "按原文自身章节顺序整理，每项含 title、summary、points（每条带出处）"
+    },
+    {
+      "name": "论文卡片",
+      "type": "object",
+      "required": true,
+      "description": "含研究问题、数据与材料、方法、关键条件、主要发现、结论、局限、成立前提"
+    },
+    {
+      "name": "知识点",
+      "type": "array",
+      "required": true,
+      "description": "术语、别名与缩写、类型、定义，带出处"
+    },
+    {
+      "name": "经费与伦理",
+      "type": "string",
+      "required": true,
+      "description": "经费来源和伦理审批编号"
+    },
+    {
+      "name": "证据表",
+      "type": "array",
+      "required": true,
+      "description": "关键笔记的原文定位：页码、章节、段落或图表"
+    },
+    {
+      "name": "不确定项",
+      "type": "array",
+      "required": true,
+      "description": "未报告、无法判断与材料冲突"
+    },
+    {
+      "name": "运行状态",
+      "type": "string",
+      "required": true,
+      "enum": [
+        "成功",
+        "部分完成",
+        "无法判断",
+        "拒答"
+      ]
+    }
+  ]
+}

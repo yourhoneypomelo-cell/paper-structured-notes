@@ -13,7 +13,8 @@ from collections import OrderedDict
 
 from an_common import cjk_ratio, est_tokens, norm_ws
 from an_formats import (BACK_HEADINGS, BRACKET_PIECE, KNOWN_HEADINGS, RAISED_RUN, REFERENCE_HEADINGS, NumberSequence,
-                        caption_label, classify_heading_text, heading_core, join_lines, learn_words)
+                        caption_label, classify_heading_text, heading_core, join_lines, learn_words, orcid_heading,
+                        toc_row)
 
 READABLE_TYPES = set(["title", "heading", "abstract", "para", "list", "caption", "table", "equation", "code",
                       "footnote", "figtext"])
@@ -2010,7 +2011,7 @@ def _classify_pdf_blocks(vblocks, body, first_page, toc_titles, geometry, bold_i
         elif label and len(text) <= 2500:
             entry["type"] = "caption"
             entry["label"] = "%s %s" % label
-        elif in_toc and nrows <= 3:
+        elif in_toc and nrows <= 3 and not toc_row(bare):
             entry["type"] = "heading"
             entry["level"] = toc_level
             entry["numbered"] = bool((cand and cand[1]) or lead or (appx and appx.group(2)))
@@ -2254,6 +2255,10 @@ def _postprocess_raw(raw):
     for i in range(len(raw) - 1, -1, -1):
         entry = raw[i]
         if entry["type"] != "heading":
+            continue
+        if orcid_heading(entry["text"]) or toc_row(entry["text"]):
+            entry["type"] = "para"
+            entry["level"] = None
             continue
         nxt = raw[i + 1] if i + 1 < len(raw) else None
         prev = raw[i - 1] if i > 0 and raw[i - 1]["page"] == entry["page"] else None
@@ -2847,7 +2852,8 @@ def raw_blocks_from_units(doc):
         if not text:
             continue
         raw.append({"type": item["type"], "text": text, "page": item.get("page"), "level": item.get("level"),
-                    "label": item.get("label"), "ocr": False, "line": item.get("line")})
+                    "label": item.get("label"), "ocr": False, "line": item.get("line"),
+                    "markup": bool(item.get("markup"))})
     return raw, {"two_column_pages": [], "body_font_size": None, "furniture_removed": [], "toc_entries": 0,
                  "geometry": False}
 
@@ -3136,7 +3142,11 @@ def build_index(docs):
                     level = 1  # a heading after the reference list starts new material, not a sub-part of it
                 if after_refs and re.match(u"^[A-Z][.．]?\\s+\\S", text):
                     level = 1  # 'A Details', 'B. Proofs': top-level appendix parts
-                if kind in ("references", "back", "abstract") or (kind == "appendix" and (level > 2 or in_refs)):
+                # A nested markup heading keeps its depth. Promoting every ethics or funding
+                # heading to level 1 makes it swallow the rest of the methods section.
+                if kind == "references" or (
+                        not entry.get("markup") and (
+                            kind in ("back", "abstract") or (kind == "appendix" and (level > 2 or in_refs)))):
                     level = 1
                 if after_refs and kind == "body" and level == 1:
                     kind = "appendix"
@@ -3514,14 +3524,24 @@ def outline_text(index, max_sections=120):
     return "\n".join(out)
 
 
-def note_sections(index, large=9000):
-    """Sections the note skeleton lists: every level-1 body section, plus level-2 children of large ones."""
+def note_sections(index, large=9000, appendix=False):
+    """Sections the note skeleton lists: every level-1 body section, plus level-2 children of large ones.
+
+    With `appendix`, level-1 appendices that hold text follow the body: they are noted (group sizes, extra
+    tables) but only the body is required of the notes.
+    """
     chosen = []
+    extra = []
     by_id = section_map(index)
     language = dict((d["doc"], d.get("language")) for d in index["documents"])
+    visual = set(b.get("sec") for b in index["blocks"] if b["type"] in ("caption", "table")) if appendix else set()
     for section in index["sections"]:
+        if appendix and section["kind"] == "appendix" and section["level"] <= 1 and (
+                section.get("chars", 0) >= 60 or section["id"] in visual):
+            extra.append(section)       # (an appendix of one figure holds a result too)
+            continue
         if section["kind"] != "body":
-            continue  # appendices can be noted too, but the skeleton asks only for the body
+            continue
         if section["level"] <= 1:
             chosen.append(section)
         elif section["level"] == 2:
@@ -3532,4 +3552,4 @@ def note_sections(index, large=9000):
                 chosen.append(section)
     if not chosen:
         chosen = [s for s in index["sections"] if s["kind"] in ("front", "abstract", "body")]
-    return chosen
+    return chosen + extra

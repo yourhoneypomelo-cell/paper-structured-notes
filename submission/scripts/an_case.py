@@ -624,10 +624,11 @@ def label_mismatches(labels, paper_text):
             hits = sum(1 for g in grams if g in haystack)
             ratio = hits / float(len(grams))
         else:
-            words = [w for w in re.findall(r"[a-z][a-z\-]{2,}", norm)]
+            # whole words of four letters or more: 'eng' of 'chemical_eng' stands inside 'length'
+            words = [w for w in re.findall(r"[a-z]{4,}", value.lower().replace("_", " "))]
             if not words:
                 continue
-            hits = sum(1 for w in words if w in haystack or w.rstrip("s") in haystack)
+            hits = sum(1 for w in words if re.search(r"\b%ss?\b" % re.escape(w.rstrip("s")), paper_text, re.I))
             ratio = hits / float(len(words))
         if ratio == 0.0:
             out.append({"key": label["key"], "value": value, "found_in_paper": False})

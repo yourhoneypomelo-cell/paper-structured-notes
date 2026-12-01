@@ -154,7 +154,9 @@ def zh_case(make_case):
 def test_prepare_plans_units_and_points_to_step(zh_case):
     out = zh_case.prepared
     assert u"PLAN" in out and "DRAFT TEMPLATE" not in out
-    assert out.rstrip().split("\n")[-3].startswith(u"现在运行：") and " step" in out.rstrip().split("\n")[-3], out[-500:]
+    last = out.rstrip().split("\n")
+    assert last[-4].startswith(u"先通读全文：") and " show" in last[-4], out[-500:]
+    assert last[-3].startswith(u"读完再运行：") and " step" in last[-3], out[-500:]
     guide = guide_of(zh_case)
     kinds = [unit["kind"] for unit in guide["units"]]
     assert kinds[-3:] == ["fields", "card", "terms"] and 4 <= kinds.count("section") <= an_guide.MAX_SECTION_UNITS, kinds

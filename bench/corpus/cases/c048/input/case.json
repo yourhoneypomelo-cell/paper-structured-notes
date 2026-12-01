@@ -1,0 +1,15 @@
+{
+  "case_id": "testset-c048",
+  "paper_path": "materials/paper.pdf",
+  "language": "en",
+  "output_contract": {
+    "overview": "Overview within 150 words covering question, method and main finding",
+    "outline_notes": "Section notes in paper order; each with title, gist, points (anchored)",
+    "paper_card": "Question, data, methods, key conditions, main findings, conclusions, limitations, preconditions",
+    "key_terms": "Deduplicated terms, abbreviations/aliases and anchored statements",
+    "funding": "Explicitly reported funding sources or grant numbers",
+    "sources": "Source locator (page, section, paragraph, figure/table) for each key note",
+    "uncertainty": "Not reported, cannot determine and conflicts",
+    "status": "success, partial, cannot_determine or refused"
+  }
+}

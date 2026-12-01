@@ -1,0 +1,15 @@
+{
+  "case_id": "testset-c044",
+  "paper_path": "materials/paper.pdf",
+  "language": "en",
+  "output_contract": [
+    "summary",
+    "section_summaries",
+    "paper_card",
+    "knowledge_points",
+    "clinical_trial_registration",
+    "evidence",
+    "uncertainty",
+    "status"
+  ]
+}

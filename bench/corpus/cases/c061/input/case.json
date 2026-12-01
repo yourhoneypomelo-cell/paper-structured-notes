@@ -1,0 +1,61 @@
+{
+  "case_id": "testset-c061",
+  "paper_path": "materials/paper.pdf",
+  "language": "en",
+  "output_contract": [
+    {
+      "name": "summary",
+      "type": "string",
+      "required": true,
+      "description": "150-word summary"
+    },
+    {
+      "name": "section_notes",
+      "type": "array",
+      "required": true,
+      "description": "In paper order: title, role, points"
+    },
+    {
+      "name": "paper_card",
+      "type": "object",
+      "required": true,
+      "description": "Complete paper card"
+    },
+    {
+      "name": "knowledge_points",
+      "type": "array",
+      "required": true,
+      "description": "Key concepts and methods"
+    },
+    {
+      "name": "key_metrics",
+      "type": "string",
+      "required": true,
+      "description": "Core metrics and headline numbers with conditions and anchors"
+    },
+    {
+      "name": "code_and_data_availability",
+      "type": "string",
+      "required": true,
+      "description": "Public URLs or repositories for code and data"
+    },
+    {
+      "name": "evidence",
+      "type": "array",
+      "required": true,
+      "description": "Evidence table"
+    },
+    {
+      "name": "uncertainty",
+      "type": "array",
+      "required": true,
+      "description": "Uncertainty items"
+    },
+    {
+      "name": "status",
+      "type": "string",
+      "required": true,
+      "description": "success、partial、cannot_determine 或 refused"
+    }
+  ]
+}

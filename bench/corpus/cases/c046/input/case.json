@@ -1,0 +1,6 @@
+{
+  "case_id": "testset-c046",
+  "paper_path": "materials/paper.pdf",
+  "language": "zh",
+  "output_contract": "result.json 须包含 `case_id`、`summary`、`section_notes`、`paper_card`、`knowledge_points`、`sample_and_data`、`evidence`、`uncertainty`、`status`。"
+}

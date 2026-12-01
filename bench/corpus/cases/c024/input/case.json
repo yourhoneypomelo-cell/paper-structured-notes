@@ -1,0 +1,16 @@
+{
+  "case_id": "testset-c024",
+  "field": "量子密码学",
+  "paper_path": "materials/paper.pdf",
+  "language": "zh",
+  "output_contract": {
+    "overview": "200 字以内的全文概述，涵盖研究问题、做法和核心结论",
+    "outline_notes": "按论文原有章节顺序的笔记；每节含 title、gist 和 points，points 每条带原文出处",
+    "paper_card": "研究问题、数据与材料、方法、关键条件、主要发现、结论、局限与成立前提",
+    "key_terms": "术语、缩写与同义表述及其定义，去重并带出处",
+    "funding": "论文明确报告的经费来源或项目编号",
+    "sources": "每条关键笔记的原文位置：页码、章节、段落或图表",
+    "uncertainty": "未报告、无法判断与材料冲突",
+    "status": "success、partial、cannot_determine 或 refused"
+  }
+}

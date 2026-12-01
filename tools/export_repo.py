@@ -43,7 +43,7 @@ FILES = [("pytest.ini", "pytest.ini"), ("docs/reports/blind-runs.md", "docs/repo
 FILES += [("docs/reports/%s/%s" % (folder, name), "docs/reports/%s/%s" % (folder, name))
           for folder in ("oss-notes", "page-judges")
           for name in sorted(os.listdir(os.path.join(ROOT, "docs", "reports", folder))) if name.endswith(".md")]
-SKIP_DIRS = set(["__pycache__", ".pytest_cache", "materials", "runs"])
+SKIP_DIRS = set(["__pycache__", ".pytest_cache", "materials", "runs", "papers", "zh-papers"])
 # Not published: the check of the survey of papers and posts (T20). Its data, docs/reports/insights-survey.*
 # and docs/reports/insights/, stays in the workspace, because one of its reports quotes forum posts of other
 # participants and counts of the public attempt list; without the data the tool has nothing to check.

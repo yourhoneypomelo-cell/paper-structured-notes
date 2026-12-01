@@ -1,0 +1,16 @@
+{
+  "case_id": "testset-c084",
+  "domain": "biology",
+  "paper_path": "materials/paper.xml",
+  "language": "zh",
+  "output_contract": [
+    "summary",
+    "section_summaries",
+    "paper_card",
+    "knowledge_points",
+    "funding",
+    "evidence",
+    "uncertainty",
+    "status"
+  ]
+}

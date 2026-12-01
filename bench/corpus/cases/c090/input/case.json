@@ -1,0 +1,58 @@
+{
+  "case_id": "testset-c090",
+  "paper_path": "materials/scanned_en.pdf",
+  "language": "zh",
+  "output_contract": {
+    "type": "object",
+    "required": [
+      "case_id",
+      "summary",
+      "section_notes",
+      "paper_card",
+      "knowledge_points",
+      "funding",
+      "evidence",
+      "uncertainty",
+      "status"
+    ],
+    "properties": {
+      "summary": {
+        "type": "string",
+        "description": "300 字以内摘要"
+      },
+      "section_notes": {
+        "type": "array",
+        "description": "按原文章节顺序；每项含 section、purpose、key_points"
+      },
+      "paper_card": {
+        "type": "object",
+        "description": "研究问题、数据、方法、关键条件、主要发现、结论、局限、前提"
+      },
+      "knowledge_points": {
+        "type": "array",
+        "description": "术语、别名、类型、定义"
+      },
+      "funding": {
+        "type": "string",
+        "description": "论文明确报告的经费来源或项目编号"
+      },
+      "evidence": {
+        "type": "array",
+        "description": "关键笔记的原文位置"
+      },
+      "uncertainty": {
+        "type": "array",
+        "description": "缺失、无法判断、冲突"
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "success",
+          "partial",
+          "cannot_determine",
+          "refused"
+        ]
+      }
+    }
+  }
+}

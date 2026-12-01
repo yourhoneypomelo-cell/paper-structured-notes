@@ -268,6 +268,7 @@ def cmd_prepare(args):
     if shown_data.get("doc_hashes") != state["doc_hashes"]:
         shown, shown_data = set(), {"doc_hashes": state["doc_hashes"], "cursor": None, "skimmed": 0}
         save_shown(paths, shown, shown_data)
+    state["mode"] = "guided" if guide is not None and not getattr(args, "manual", False) else "manual"
     save_state(paths, state)
 
     # an honest partial result before any reading, so a run that stops early still leaves one
@@ -403,7 +404,8 @@ def cmd_prepare(args):
         out.add(u"FORMULAS: 本文有 %d 个公式块，文字层可能丢失分式、根号和上下标的结构；遇到公式的那一步会说明怎么记。" % equations)
     if equations and not guided:
         out.add(u"FORMULAS: 本文有 %d 个公式块。公式的文字层常丢失分式、根号、上下标的结构（三次根号下的分式会读成一串"
-                u"符号）：笔记里写公式算什么、编号和位置，以解释它的正文句为证据，不要照 equation 块重写公式。" % equations)
+                u"符号）：笔记里写出能从正文和公式块确认的公式本体、编号和变量含义，读不全的部分注明“据原文重建，需核对”，"
+                u"出处用公式块和解释它的正文句。" % equations)
 
     if not guided:
         if index["blocks"]:
@@ -502,6 +504,29 @@ def _skim(block):
     return head + " ".join(parts)
 
 
+def _guided_back(paths, state, case, index):
+    """The line that sends a reader of `show` back to the guided steps; None in the hand-written flow."""
+    mode = state.get("mode")
+    if mode == "manual":
+        return None
+    guide = load_json_file(paths.an(GUIDE_NAME), None)
+    if not isinstance(guide, dict) or (mode is None and os.path.isfile(paths.an(DRAFT_NAME))):
+        return None
+    zh = an_guide.notes_language(case, index) == "zh"
+    ids = [unit["id"] for unit in guide.get("units") or []]
+    open_id = guide.get("open")
+    if open_id in ids:
+        if zh:
+            return u"读够了就回到第 %d 步（%s）：用那一步输出最后的 step 命令，把这一步的内容和命令一起交上去。" % (
+                ids.index(open_id) + 1, open_id)
+        return u"When you have read enough, go back to step %d (%s): run the step command printed at the end of that step, with this step's content." % (
+            ids.index(open_id) + 1, open_id)
+    if ids and all(uid in (guide.get("source") or {}) for uid in ids):
+        return (u"各步都已完成：现在运行 %s" if zh else u"All steps are done: now run %s") % cmdline("finalize")
+    return (u"现在运行 %s ，它给出第 1 步的原文、写法和要运行的命令。" if zh
+            else u"Now run %s ; it prints step 1 with its source, how to write it and the command to run.") % cmdline("step")
+
+
 def cmd_show(args):
     started = time.time()
     paths = resolve_paths(args)
@@ -583,6 +608,7 @@ def cmd_show(args):
         shown_data["cursor"] = stopped_at
     save_shown(paths, shown, shown_data)
     seen = sum(1 for b in readable if b in shown)
+    guided_back = _guided_back(paths, state, case, index)
     out.add("")
     out.add("---")
     add_clock(out, state)
@@ -600,9 +626,13 @@ def cmd_show(args):
             suffix += " --max-chars %d" % args.max_chars  # the host cut the output once: keep the smaller size
         out.add("NEXT: %s    (continues at %s; about %d more chunk(s); read so far %d/%d blocks)" % (
             cmdline("show" + suffix), stopped_at, more, seen, len(readable)))
+        if guided_back:
+            out.add(guided_back)
     else:
         out.add("END of selection. Read so far %d/%d readable blocks." % (seen, len(readable)))
-        if seen >= len(readable) or not explicit:
+        if guided_back:
+            out.add(guided_back)
+        elif seen >= len(readable) or not explicit:
             out.add("现在写草稿 %s（模板 %s）：先写精简而完整的一份，每次 write 不超过四千字；" % (
                 paths.an(DRAFT_NAME), paths.an(TEMPLATE_NAME)))
             out.add("写不下就把 sections、knowledge_points、missing 放进 %s 再写一次。两份都写完立刻运行 %s，通过后 %s。" % (
@@ -705,7 +735,7 @@ RULES = {
         "section": [
             u"1. “要点”每条一行，以“- ”开头：一句话只写一个事实（做了什么、在什么条件下、得到多少、说明什么），句末写出处 [@块号.句号]。",
             u"2. 出处只用上面原文里的块号。{2} 表示第 2 句，第一句是 1；一块只有一句就写 [@块号]。数字和单位照原文写，不换算。",
-            u"3. 每节写 2 到 4 条要点。原句里的限定词（“约”“可能”“部分”“在…条件下”）要保留。",
+            u"3. 每节写 3 到 6 条要点，长节和结果节写满：数据、方法条件、主要数值、结论各有着落。原句里的限定词（“约”“可能”“部分”“在…条件下”）要保留。",
             u"4. “概括”写一句总括，不带出处；“承接”写这一节和前后章节的关系，一句；“作用”已填好，可以不改。",
             u"5. 下面已填好程序按原句挑的要点：把每条改写成你自己的一句话（更短、更清楚），也可以换成更要紧的句子。",
         ],
@@ -717,11 +747,13 @@ RULES = {
             u"3. “关键条件”写让结论成立的方法条件和参数；“成立前提”写结论在什么范围或假设下才成立。",
             u"4. “局限”每条开头标【作者自述】（原文明说的）或【读者推断】（你从原文看出的，也要带出处）。",
             u"5. 出处用上面摘要里的块号或各节要点后面的 [@…]。下面已填好程序按原句挑的内容：逐个字段核对，改写成你自己的话。",
+            u"6. “存疑与冲突”：原文自己前后不一致的数或说法（总数与分组之和、表格与正文、摘要与正文），每条一行，写清两处各是多少、差多少，带两处出处；没发现就保留“- 无”。",
+            u"7. “未交代”：理解或复用结论必需、原文却没说明的口径（样本或分组怎么界定、数据截至何时、用的软件和参数），每条一行写清缺什么，句末写（查过：词1、词2）；没有就保留“- 无”。",
         ],
         "terms": [
             u"1. 每行一条，以“- ”开头，竖线分四栏：- 术语 | 别名 | 类型 | 一句说明 [@块号.句号]。没有别名，那一栏空着。",
             u"2. 类型只用这七个词之一：concept、method、variable、dataset、metric、finding、condition。",
-            u"3. 写 5 到 8 条全文最要紧的概念、方法、变量、指标。缩写和全称算同一条：一个写在术语栏，另一个写在别名栏。",
+            u"3. 写 8 到 12 条全文最要紧的概念、方法、变量、指标、数据集和分组。缩写和全称算同一条：一个写在术语栏，另一个写在别名栏；同一个东西的不同叫法（含中英文）并成一条。",
             u"4. “一句说明”用你自己的话写它在本文里指什么或怎么用，出处用前面各步原文里见过的块号。下面是程序从关键词和缩写里挑的：核对、改写、增删。",
         ],
         "terms_example": u"   格式示意（块号换成真实的）：- 费托合成 | FTS, Fischer-Tropsch synthesis | method | 把合成气转化为液体烃 [@块号.句号]",
@@ -733,7 +765,7 @@ RULES = {
         ],
         "review": u"   本文看起来是综述（你读下来不是，就忽略这一行）：“数据与材料”写综述了哪些体系、文献和年代；“方法”写综述怎么分类组织；"
                   u"“主要发现”写各方向的共识、分歧和代表性数值；综述不做实验，不要把“没有做实验”写成局限。",
-        "equation": u"   原文里有 equation 块：公式的文字层常丢失分式、根号、上下标。笔记里写公式算什么、它的编号和位置，以解释它的正文句为出处，不要照 equation 块重写公式。",
+        "equation": u"   原文里有 equation 块：公式的文字层常丢失分式、根号、上下标。要点里写出公式本体和编号（按正文和公式块能确认的形式），逐个说明变量；读不全的部分写“据原文重建，需对照原文核对”。出处用公式块和解释它的正文句。",
         "table": u"   table 块里 {2} 是第 2 行，| 分隔单元格；引用表格的某一行写 [@块号.行号]。",
         "raised": u"   原文里的 ^ 表示后面的字符在原文里是上标：10^5 是 10 的 5 次方，词尾的 ^12 多是引文号。",
         "run": u"--- 现在运行下面这一条命令：两行 %s 之间是这一步的内容，改成你写的；思考从简，直接运行 ---",
@@ -747,7 +779,7 @@ RULES = {
         "section": [
             u"1. One point per line under 'points:', starting with '- ': one sentence, one fact (what was done, under which condition, how much, what it shows), ending with its anchor [@block.sentence].",
             u"2. Use only block ids from the source above. {2} means sentence 2, the first sentence is 1; a block with one sentence is cited as [@B037]. Copy numbers and units as printed.",
-            u"3. Write 2 to 4 points per section. Keep the qualifiers of the source sentence (about, may, some, under ...).",
+            u"3. Write 3 to 6 points per section, more for long and results sections: data, method conditions, main values and conclusions each get a point. Keep the qualifiers of the source sentence (about, may, some, under ...).",
             u"4. 'summary': one sentence, no anchor. 'link': how this section relates to its neighbours, one sentence. 'role' is filled in and may stay.",
             u"5. The points below are sentences the program picked: rewrite each in your own words (shorter, clearer), or replace it with a more important one.",
         ],
@@ -759,11 +791,13 @@ RULES = {
             u"3. 'key conditions': the method conditions and parameters the conclusions depend on. 'preconditions': the range or assumptions within which the conclusions hold.",
             u"4. Each limitation starts with [stated by the authors] or [reader's inference] (an inference needs an anchor too).",
             u"5. Take anchors from the points above. The content below is the program's pick of sentences: check each field and rewrite it in your own words.",
+            u"6. 'conflicts': numbers or statements the paper gives two ways (a total against the sum of its groups, a table against the text, the abstract against the body), one per line, with both values, the difference and both anchors; keep '- none' when you found none.",
+            u"7. 'unstated': what a reader needs to reuse the conclusions and the paper does not say (how a sample or group was drawn, the date of the data, the software and settings), one per line, ending with (searched: word1, word2); keep '- none' when there is nothing.",
         ],
         "terms": [
             u"1. One line each, starting with '- ', four columns: - term | aliases | type | one sentence [@block.sentence]. Leave aliases empty when there are none.",
             u"2. type is one of: concept, method, variable, dataset, metric, finding, condition.",
-            u"3. Write the 5 to 8 most important concepts, methods, variables and metrics. An abbreviation and its full form are one line: one as the term, the other as an alias.",
+            u"3. Write the 8 to 12 most important concepts, methods, variables, metrics, datasets and groups. An abbreviation and its full form are one line: one as the term, the other as an alias; other names of the same thing (in either language) join that line.",
             u"4. The sentence says in your own words what the term means or does in this paper. The lines below come from keywords and abbreviations: check, rewrite, add, remove.",
         ],
         "terms_example": u"   Format (use a real block id): - Fischer-Tropsch synthesis | FTS | method | turns syngas into liquid hydrocarbons [@block.sentence]",
@@ -775,7 +809,7 @@ RULES = {
         ],
         "review": u"   This paper looks like a review (ignore this line if it is not): 'data and materials' is what systems, papers and years it covers; 'methods' is how it is organised; "
                   u"'main findings' are the agreements, disagreements and representative numbers; a review runs no experiments, so that is not a limitation.",
-        "equation": u"   The source holds equation blocks: the text layer of a formula often loses fractions, roots and indices. Note what the formula computes, its number and place, with the sentence that explains it as the anchor; do not rewrite the formula from the equation block.",
+        "equation": u"   The source holds equation blocks: the text layer of a formula often loses fractions, roots and indices. Write the formula itself and its number as far as the text and the block confirm it, and say what each variable is; mark a part you cannot read as 'reconstructed, check against the paper'. Anchor it to the equation block and the sentence that explains it.",
         "table": u"   In a table block {2} is row 2 and | separates the cells; cite one row as [@block.row].",
         "raised": u"   A ^ in the source means the next characters are raised in the paper: 10^5 is ten to the fifth, a ^12 at the end of a word is mostly a citation number.",
         "run": u"--- Now run this one command: the lines between the two %s are this step's content, replace them with yours; think briefly, then run it ---",
@@ -913,7 +947,11 @@ def _guided_next(out, paths, case, index, guide):
         out.add(u"   目录里没有 [body] 章节（没识别出标题）：程序已按出现顺序分步，并已替你声明 sections 为 cannot_determine（章节无法对齐），照常一步一步做。")
     if index["stats"]["est_tokens"] > 60000:
         out.add(u"   长文：每一步只显示那一部分开头的原文。要看更多：%s 通读要点，或 show --section S# 精读一节。" % cmdline("show --skim"))
-    out.add(u"现在运行：%s" % cmdline("step"))
+    else:
+        # the whole paper first: numbers that disagree across sections, a formula drawn in a figure, an
+        # appendix of group sizes are seen only by a reader who has read it all (judged on zh-novelty)
+        out.add(u"先通读全文：运行 %s ，重复执行直到出现 END（约 %d 次）。" % (cmdline("show"), _chunks_needed(index["blocks"])))
+    out.add(u"现在运行：%s" % cmdline("step") if index["stats"]["est_tokens"] > 60000 else u"读完再运行：%s" % cmdline("step"))
     out.add(u"它给出第 1 步的原文、写法和要运行的命令。之后每条命令输出的最后几行都是下一步要运行的命令：照做，直到出现 ALL UNITS DONE，再运行 finalize。")
     out.add(u"一次只做一步；不要自己读 PDF，不要自己写 result.json 或 draft.json。")
 

@@ -14,6 +14,7 @@
       "reason": null
     },
     "contract": {
+      "case_id": "written",
       "required": 8,
       "filled": 8,
       "declared_missing": 1,
@@ -197,7 +198,7 @@
       "numbers_check": "pass",
       "sentence_selected_by": "explicit",
       "used_in": [
-        "contract.summary"
+        "summary"
       ]
     },
     {
@@ -215,7 +216,7 @@
       "numbers_check": "pass",
       "sentence_selected_by": "explicit",
       "used_in": [
-        "contract.summary"
+        "summary"
       ]
     },
     {
@@ -233,8 +234,8 @@
       "numbers_check": "n/a",
       "sentence_selected_by": "explicit",
       "used_in": [
-        "notes.card.research_question",
-        "notes.sections[0].points[1]"
+        "paper_card.research_question",
+        "section_notes[0].points[1]"
       ]
     },
     {
@@ -252,9 +253,9 @@
       "numbers_check": "pass",
       "sentence_selected_by": "explicit",
       "used_in": [
-        "notes.card.data_materials",
-        "notes.card.key_conditions",
-        "notes.sections[1].points[0]"
+        "paper_card.data_materials",
+        "paper_card.key_conditions",
+        "section_notes[1].points[0]"
       ]
     },
     {
@@ -272,7 +273,7 @@
       "numbers_check": "pass",
       "sentence_selected_by": "explicit",
       "used_in": [
-        "notes.card.data_materials"
+        "paper_card.data_materials"
       ]
     },
     {
@@ -290,8 +291,8 @@
       "numbers_check": "pass",
       "sentence_selected_by": "explicit",
       "used_in": [
-        "notes.card.methods",
-        "notes.sections[1].points[1]"
+        "paper_card.methods",
+        "section_notes[1].points[1]"
       ]
     },
     {
@@ -309,7 +310,7 @@
       "numbers_check": "pass",
       "sentence_selected_by": "explicit",
       "used_in": [
-        "notes.card.key_conditions"
+        "paper_card.key_conditions"
       ]
     },
     {
@@ -327,7 +328,7 @@
       "numbers_check": "pass",
       "sentence_selected_by": "explicit",
       "used_in": [
-        "notes.card.main_findings[0]"
+        "paper_card.main_findings[0]"
       ]
     },
     {
@@ -345,7 +346,7 @@
       "numbers_check": "pass",
       "sentence_selected_by": "explicit",
       "used_in": [
-        "notes.card.main_findings[1]"
+        "paper_card.main_findings[1]"
       ]
     },
     {
@@ -363,8 +364,8 @@
       "numbers_check": "pass",
       "sentence_selected_by": "whole",
       "used_in": [
-        "notes.card.conclusions",
-        "notes.sections[4].points[0]"
+        "paper_card.conclusions",
+        "section_notes[4].points[0]"
       ]
     },
     {
@@ -382,7 +383,7 @@
       "numbers_check": "n/a",
       "sentence_selected_by": "explicit",
       "used_in": [
-        "notes.card.limitations[0]"
+        "paper_card.limitations[0]"
       ]
     },
     {
@@ -400,7 +401,7 @@
       "numbers_check": "n/a",
       "sentence_selected_by": "explicit",
       "used_in": [
-        "notes.card.preconditions[0]"
+        "paper_card.preconditions[0]"
       ]
     },
     {
@@ -418,8 +419,8 @@
       "numbers_check": "n/a",
       "sentence_selected_by": "explicit",
       "used_in": [
-        "notes.sections[0].points[0]",
-        "notes.knowledge_points[0].statement"
+        "section_notes[0].points[0]",
+        "knowledge_points[0].statement"
       ]
     },
     {
@@ -437,7 +438,7 @@
       "numbers_check": "pass",
       "sentence_selected_by": "explicit",
       "used_in": [
-        "notes.sections[2].points[0]"
+        "section_notes[2].points[0]"
       ]
     },
     {
@@ -455,7 +456,7 @@
       "numbers_check": "pass",
       "sentence_selected_by": "explicit",
       "used_in": [
-        "notes.sections[2].points[1]"
+        "section_notes[2].points[1]"
       ]
     },
     {
@@ -473,7 +474,7 @@
       "numbers_check": "pass",
       "sentence_selected_by": "explicit",
       "used_in": [
-        "notes.sections[2].points[1]"
+        "section_notes[2].points[1]"
       ]
     },
     {
@@ -491,8 +492,8 @@
       "numbers_check": "pass",
       "sentence_selected_by": "explicit",
       "used_in": [
-        "notes.sections[3].points[0]",
-        "notes.knowledge_points[1].statement"
+        "section_notes[3].points[0]",
+        "knowledge_points[1].statement"
       ]
     }
   ],

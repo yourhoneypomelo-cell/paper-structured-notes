@@ -14,8 +14,8 @@ import time
 from collections import OrderedDict
 
 from an_common import PRODUCT, SKILL_NAME, VERSION, is_blank, is_placeholder, now_iso, sha256_file, write_json, write_text
-from an_draft import CARD_FIELDS, CONTENT_KEYS, MAPPABLE, directive_of, envelope_directive, map_fields
-from an_index import note_sections, section_map
+from an_draft import CARD_FIELDS, CONTENT_KEYS, EXTRA_LABELS, MAPPABLE, directive_of, envelope_directive, map_fields
+from an_index import note_sections, page_label, section_map
 from an_verify import MACHINE_CHECKED, NEEDS_HUMAN, public_report
 
 STATE_LABELS = OrderedDict([
@@ -75,6 +75,17 @@ def _render_string(text, spans, book, short=False):
     return "".join(out)
 
 
+def _without_anchors(text, spans):
+    out = []
+    pos = 0
+    for start, end, _ in sorted(spans, key=lambda s: s[0]):
+        out.append(text[pos:start])
+        pos = end
+    out.append(text[pos:])
+    joined = re.sub(r"[ \t]{2,}", " ", "".join(out))
+    return re.sub(u"\\s+([，。；：、,.;:）)])", u"\\1", joined).strip()
+
+
 def render_tree(obj, path, report):
     """Deep copy of a draft value with every anchor tag replaced by its reference and locator."""
     book = report["_book"]
@@ -83,7 +94,14 @@ def render_tree(obj, path, report):
         # a field with a length limit gets short anchors, so the locators do not eat the limit
         short = any(path == p or path.startswith(p + ".") or path.startswith(p + "[")
                     for p in report.get("_short_paths") or ())
-        return _render_string(obj, renders.get(path), book, short)
+        rendered = _render_string(obj, renders.get(path), book, short)
+        fit = (report.get("_fit_limits") or {}).get(path)
+        if fit and renders.get(path):
+            from an_verify import measured_length
+            if measured_length(rendered, fit[1]) > fit[0]:
+                # a reader counts the whole field: the locators stay in the evidence table (used_in)
+                rendered = _without_anchors(obj, renders.get(path))
+        return rendered
     if isinstance(obj, dict):
         out = OrderedDict()
         for key, value in obj.items():
@@ -254,7 +272,9 @@ def compute_status(case, index, draft, report, early=False):
     status["label"] = STATE_LABELS[state]
     status["reasons"] = reasons
     status["parse"] = OrderedDict([("state", pstate), ("reason", preason)])
-    status["contract"] = OrderedDict([("required", required), ("filled", coverage["filled"]),
+    # (required counts the contract fields besides case_id, which is written apart from them)
+    status["contract"] = OrderedDict([("case_id", "written" if case.get("case_id") else "missing"),
+                                      ("required", required), ("filled", coverage["filled"]),
                                       ("declared_missing", declared), ("unfilled", unfilled)])
     status["anchors"] = OrderedDict([
         ("references", stats.get("refs", 0)), ("resolved", stats.get("refs", 0) - stats.get("refs_bad", 0)),
@@ -276,7 +296,7 @@ def compute_status(case, index, draft, report, early=False):
             ("knowledge_points", (report.get("knowledge_points") or {}).get("total", 0)),
             ("key_notes_with_anchor", "%d/%d" % (stats.get("key_notes_anchored", 0), stats.get("key_notes", 0))),
             ("declared_missing", kinds)])
-    status["human_takeover"] = takeover
+    status["human_takeover"] = [point for k, point in enumerate(takeover) if point not in takeover[:k]]
     return status
 
 
@@ -350,6 +370,21 @@ def build_sources(case, index):
     return sources
 
 
+def _plain_tags(text, index):
+    """'… [@B007][@B020.2]' in a declaration becomes '… [B007 p.4][B020.2 p.9]': a reader goes to the place."""
+    if not text or "[@" not in text:
+        return text
+    pages = dict((block["id"], page_label(block)) for block in index["blocks"])
+
+    def plain(match):
+        parts = []
+        for block_id, sentence in re.findall(r"(B\d+)(?:\.(\d+(?:-\d+)?))?", match.group(0)):
+            parts.append(("%s%s %s" % (block_id, "." + sentence if sentence else "", pages.get(block_id) or "")).strip())
+        return "[" + "; ".join(parts) + "]" if parts else match.group(0)
+
+    return re.sub(r"\[@[^\]]*\]", plain, text)
+
+
 def build_uncertainty(case, index, report, state_info):
     """Everything a reader must not take as settled: gaps, conflicts, parse limits, failed checks."""
     items = []
@@ -363,7 +398,7 @@ def build_uncertainty(case, index, report, state_info):
 
     if report:
         for decl in report["missing"]:
-            add(decl["kind"], decl["note"] or u"原文没有提供可引用的依据", field=decl["field"],
+            add(decl["kind"], _plain_tags(decl["note"], index) or u"原文没有提供可引用的依据", field=decl["field"],
                 searched=[OrderedDict([("term", s["term"]), ("hits", s["hits"])]) for s in decl["searched"]])
     stated = set()
     for decl in (report["missing"] if report else []):
@@ -619,6 +654,41 @@ def auto_draft(case, index, per_section=3):
                         ("missing", [])])
 
 
+def _name_uses(evidence, contract, result):
+    """used_in of the evidence rows in the names result.json uses: 'notes.sections[0].summary' → 'outline_notes[0].gist'."""
+    places = []
+    for key, raw in contract.items():
+        directive = directive_of(raw)
+        if directive and directive[0].startswith("@notes.") and str(key) in result:
+            back = dict((inner, outer) for outer, inner in (directive[1] or {}).items() if isinstance(inner, str))
+            places.append(("notes." + directive[0][len("@notes."):], str(key), back))
+    places.sort(key=lambda place: -len(place[0]))
+    for row in evidence:
+        if not isinstance(row, dict) or not row.get("used_in"):
+            continue
+        named = []
+        for use in row["used_in"]:
+            new = use[len("contract."):] if use.startswith("contract.") else use
+            for prefix, field, back in places:
+                if use != prefix and not use.startswith((prefix + ".", prefix + "[")):
+                    continue
+                rest = use[len(prefix):]
+                found = re.match(r"^((?:\[\d+\])?)\.([A-Za-z_]+)(.*)$", rest)
+                if found:
+                    inner = found.group(2)
+                    target = result.get(field)
+                    holder = target[0] if isinstance(target, list) and target and isinstance(target[0], dict) else target
+                    outer = back.get(inner) or inner
+                    if isinstance(holder, dict) and outer not in holder and EXTRA_LABELS.get(inner) in holder:
+                        outer = EXTRA_LABELS[inner]     # the other keys of a mapped note stand under Chinese names
+                    rest = found.group(1) + "." + outer + found.group(3)
+                new = field + rest
+                break
+            if new not in named:
+                named.append(new)
+        row["used_in"] = named
+
+
 def build_result(paths, case, index, draft, report, state_info, draft_problems=None, early=False):
     """Assemble result.json. Returns (result, status)."""
     status = compute_status(case, index, draft, report, early=early)
@@ -739,6 +809,7 @@ def build_result(paths, case, index, draft, report, state_info, draft_problems=N
             result[key] = value
         elif not is_blank(raw):
             result[key] = render_tree(raw, "contract." + str(key), report) if report else raw
+    _name_uses(evidence, contract, result)
 
     envelope = OrderedDict()
     envelope["status"] = status

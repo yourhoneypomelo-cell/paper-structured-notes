@@ -1,0 +1,66 @@
+{
+  "case_id": "testset-c025",
+  "paper_path": "materials/paper.pdf",
+  "language": "zh",
+  "output_contract": [
+    {
+      "name": "summary",
+      "type": "string",
+      "required": true,
+      "description": "250 字以内摘要"
+    },
+    {
+      "name": "section_notes",
+      "type": "array",
+      "required": true,
+      "description": "按原文章节顺序；每项含 section_title、purpose、key_points（每条带出处）"
+    },
+    {
+      "name": "paper_card",
+      "type": "object",
+      "required": true,
+      "description": "论文卡片八字段"
+    },
+    {
+      "name": "knowledge_points",
+      "type": "array",
+      "required": true,
+      "description": "可检索知识点，合并缩写与同义词"
+    },
+    {
+      "name": "code_and_data_availability",
+      "type": "string",
+      "required": true,
+      "description": "论文公开的代码仓库与数据集地址"
+    },
+    {
+      "name": "ethics_approval",
+      "type": "string",
+      "required": true,
+      "description": "伦理审查机构名称与批准编号"
+    },
+    {
+      "name": "evidence",
+      "type": "array",
+      "required": true,
+      "description": "原文定位与逐字引文"
+    },
+    {
+      "name": "uncertainty",
+      "type": "array",
+      "required": true,
+      "description": "未报告与不确定项"
+    },
+    {
+      "name": "status",
+      "type": "string",
+      "required": true,
+      "enum": [
+        "success",
+        "partial",
+        "cannot_determine",
+        "refused"
+      ]
+    }
+  ]
+}

@@ -40,7 +40,7 @@ CARD_SEARCH = {
     "key_conditions": (u"条件", u"参数", u"设置", "condition"),
     "main_findings": (u"结果表明", u"发现", u"表明", "result"),
     "conclusions": (u"结论", u"综上", u"总之", "conclusion"),
-    "limitations": (u"局限", u"不足", u"有待", "limitation"),
+    "limitations": (u"局限", u"不足", u"有待", u"尚未", u"受限于", "limitation"),
     "preconditions": (u"假设", u"前提", u"适用", "assum"),
 }
 
@@ -60,11 +60,16 @@ _CONDITION = re.compile(u"条件下|温度|压力|浓度|比例|配比|转速|�
                         u"标准化|控制(?:了|变量|研究)|取值|不少于|不低于|至少|"
                         u"\\bunder\\b|temperature|pressure|ratio|parameter|setting|threshold|exclud|filtered|controll?(?:ed|ing) for|"
                         u"\\bat \\d|°C|MPa|wt%|\\brpm\\b|loading|batch size|learning rate|epochs?\\b|for \\d+ ?(?:h|min|s)\\b", re.I)
-_LIMIT = re.compile(u"局限|不足|有待|尚未|未来|仍需|进一步研究|缺点|"
-                    u"however|limitation|future work|remains? to|not yet|drawback", re.I)
+_LIMIT = re.compile(u"局限|不足|有待|尚未|未来|仍需|进一步研究|缺点|受限于|尚不能|尚无法|难以推广|需要指出的是|"
+                    u"however|limitation|future work|remains? to|not yet|drawback|beyond the scope|caveat|"
+                    u"(?:should|must) be interpreted with caution|cannot be generali[sz]ed|restricted to", re.I)
+# the cues that name a limit outright; 'however' or '未来' alone more often open a result or an outlook
+_LIMIT_STRONG = re.compile(u"局限|不足|尚未|仍需|受限于|尚不能|尚无法|难以推广|缺点|"
+                           u"limitation|drawback|not yet|beyond the scope|caveat|with caution|cannot be generali[sz]ed", re.I)
 _PRECOND = re.compile(u"假设|假定|前提|仅适用于|只适用于|条件下|适用范围|"
                       u"assum|provided that|only (?:when|if|for)|restricted to|valid (?:for|when)", re.I)
 _CONCLUDE = re.compile(u"综上|总之|结论|总结|in conclusion|we conclude|in summary|to conclude", re.I)
+_CONCLUDE_LEAD = re.compile(u"^(?:综上|总之|总而言之|in conclusion|in summary|to conclude|to sum up)", re.I)
 _LEAD_IN = re.compile(u"^(?:其中|式中|这里|此处|同时|此外|另外|where\\b|here\\b|[a-z])")
 # a sentence about the work of others ('Wu 等基于引文网络，提出 ... [14]') is no statement of this paper's own
 _CITES = re.compile(u"\\[\\d+(?:\\s*[,，\\-–~]\\s*\\d+)*\\]|et al\\.|等人?(?:的|认为|提出|发现|基于|指出)")
@@ -95,6 +100,12 @@ ROLES = {
            "method": "describes the method and its conditions", "result": "reports and analyses the results",
            "conclusion": "draws the conclusions", "body": "develops the argument"},
 }
+CONFLICT_FIELD = "notes.conflicts"
+CONFLICT_NAMES = (u"存疑与冲突", u"存疑", u"冲突", u"矛盾", u"前后不一致", "conflicts", "conflict", "conflicts and doubts",
+                  "inconsistencies")
+UNSTATED_FIELD = "notes.unstated"
+UNSTATED_NAMES = (u"未交代", u"未说明", u"原文未交代", "unstated", "not stated")
+_NONE_FOUND = re.compile(u"^(?:无|没有|未发现|暂无|未见|none|no conflicts?|nothing found|n/?a)\\W*$", re.I)
 CARD_KEYS = OrderedDict([
     ("research_question", (u"研究问题", "research question", "question")),
     ("data_materials", (u"数据与材料", u"数据材料", u"数据", u"材料", u"样本", "data and materials", "data", "materials")),
@@ -151,7 +162,7 @@ def _usable(text):
     han = sum(1 for ch in text if u"\u4e00" <= ch <= u"\u9fff")
     if han >= 0.3 * max(1, len(text)):
         # (a line of keywords is words set side by side: it has none of the small words a sentence is held together with)
-        return han >= 12 and any(ch in text for ch in u"的了是在和与為为對对中及等有將将可以")
+        return han >= 12 and any(ch in text for ch in u"的了是在和与為为對对中及等有將将可以由到时時从從使被把当當而并並但若则則于於")
     solid = text.replace(" ", "")
     letters = sum(1 for ch in solid if ch.isalpha())
     return letters >= 25 and letters >= 0.6 * len(solid)
@@ -223,7 +234,7 @@ _CARD_RULES = [
     ("key_conditions", ("method", "body", "result"), _CONDITION, 1, _NUMBER),
     ("main_findings", ("abstract", "conclusion", "result"), _RESULT, 3, _NUMBER),
     ("conclusions", ("conclusion", "abstract"), _CONCLUDE, 1, _RESULT),
-    ("limitations", ("conclusion", "result", "body"), _LIMIT, 2, None),
+    ("limitations", ("conclusion", "result", "body"), _LIMIT, 2, _LIMIT_STRONG),
     ("preconditions", ("method", "body", "result", "conclusion"), _PRECOND, 2, None),
 ]
 
@@ -257,6 +268,8 @@ def card_candidates(index, lang="zh"):
                 continue    # what others did or found
             if field in ("research_question", "main_findings", "conclusions") and _LIMIT.search(text):
                 continue    # a limit the authors state is a limitation, not a finding or the conclusion
+            if field == "main_findings" and _CONCLUDE_LEAD.search(text):
+                continue    # '综上，…', 'In conclusion, …' is the conclusion
             if _EARLIER.search(text) and not own:
                 continue    # a sentence about the work before this paper: its motive, not its content
             if field == "limitations" and _THEIR_LIMIT.search(text):
@@ -269,7 +282,8 @@ def card_candidates(index, lang="zh"):
             chosen = [(0, order, (block["id"], number), block, number, total, text)
                       for order, zone, block, number, total, text in first]
         if not chosen and field == "conclusions":
-            last = [item for item in pool if item[1] in ("conclusion", "abstract") and (item[2]["id"], item[3]) not in used][-1:]
+            last = [item for item in pool if item[1] in ("conclusion", "abstract") and (item[2]["id"], item[3]) not in used
+                    and not _LIMIT.search(item[5])][-1:]
             chosen = [(0, order, (block["id"], number), block, number, total, text)
                       for order, zone, block, number, total, text in last]
         if not chosen and field == "methods":
@@ -288,6 +302,21 @@ def card_candidates(index, lang="zh"):
             notes.append(u"%s%s %s" % (lead, _clip(text), tag(block, number, total)))
         card[field] = notes if field in CARD_LIST_FIELDS else (notes[0] if notes else u"")
     return card
+
+
+def table_candidates(index, section, rows=3):
+    """For a section of captions and tables alone (an appendix of group sizes): each caption and its first data rows."""
+    picks = []
+    for block in index["blocks"]:
+        if block.get("sec") != section["id"] or block["type"] not in ("caption", "table"):
+            continue
+        sentences = _sentences(block)
+        if block["type"] == "caption":
+            picks += [(block, number, total, text) for number, text, total in sentences[:1] if text]
+        else:
+            # row 1 is the header; the rows below it hold the values
+            picks += [(block, number, total, text) for number, text, total in sentences[1:1 + rows] if text]
+    return picks[:1 + rows]
 
 
 def knowledge_candidates(index, limit=8):
@@ -384,7 +413,11 @@ def baseline_draft(case, index):
     sections = []
     for entry in template["notes"]["sections"]:
         section = by_id[entry["sec"]]
-        picks = section_candidates(index, section, 3 if section.get("chars", 0) >= 400 else 2)
+        chars = section.get("chars", 0)
+        # (every proposed line takes room from the source a step can show, so long sections get one more only)
+        picks = section_candidates(index, section, 4 if chars >= 1500 else 3 if chars >= 400 else 2)
+        if not picks:
+            picks = table_candidates(index, section)
         if not picks:
             continue
         item = OrderedDict((key, entry[key]) for key in ("sec", "doc", "title") if key in entry)
@@ -414,7 +447,7 @@ def baseline_draft(case, index):
         if is_blank(contract[name]) and unreadable:
             missing.append(OrderedDict([("field", name), ("kind", "material_missing" if not index.get("documents")
                                                            else "cannot_determine"), ("note", unreadable)]))
-    notes = OrderedDict([("card", card), ("sections", sections), ("knowledge_points", knowledge_candidates(index))])
+    notes = OrderedDict([("card", card), ("sections", sections), ("knowledge_points", knowledge_candidates(index, 10))])
     return OrderedDict([("contract", contract), ("notes", notes), ("missing", missing)])
 
 
@@ -584,13 +617,15 @@ def field_candidates(spec, index, limit=3):
     paper_zh = bool(documents) and documents[0].get("language") == "zh"
     scored = []
     for order, block in enumerate(index["blocks"]):
-        if block["type"] not in TEXT_TYPES:
-            continue
+        if block["type"] not in TEXT_TYPES + ("footnote",):
+            continue        # (funding, ethics and code lines of a journal often stand in footnotes of page 1)
         for number, text, total in _sentences(block):
             low = text.lower()
             hits = [term for term in terms if term.lower() in low]
             # one short word ('数据') stands in half the sentences of a paper: it takes a longer word or two words
             weight = sum(2 if len(term) >= 3 else 1 for term in hits)
+            if any(re.match(u"\\s*%s[^：:。.]{0,6}[：:]" % re.escape(term.lower()), low) for term in hits):
+                weight += 2     # a labelled line: '基金项目：…', 'Funding: …'
             if weight < 2 or len(text) < 8 or (_CITES.search(text) and not _OWN.search(text)):
                 continue        # (too little in common, or a sentence about the work of others)
             weight += (1 if re.search(u"\\d", text) else 0) - (0 if (cjk_ratio(text) >= 0.2) == paper_zh else 2)
@@ -689,6 +724,14 @@ def unit_template(unit, draft, case, lang="zh", index=None, marks=None, soft=())
                 lines += [flag(line, name in marks, name) for line in _points_text(value or [])]
             else:
                 lines.append(flag(label + colon + (value or u""), name in marks, name))
+        # what the paper says twice in two ways (a total against the sum of its groups): the model's to find
+        found = [m.get("note") for m in draft.get("missing") or []
+                 if m.get("kind") == "conflict" and m.get("field") == CONFLICT_FIELD and m.get("note")]
+        lines.append((u"存疑与冲突" if lang == "zh" else u"conflicts") + colon.rstrip())
+        lines += [u"- %s" % note for note in found] or [u"- 无" if lang == "zh" else u"- none"]
+        gaps = [m.get("note") for m in draft.get("missing") or [] if m.get("field") == UNSTATED_FIELD and m.get("note")]
+        lines.append((u"未交代" if lang == "zh" else u"unstated") + colon.rstrip())
+        lines += [u"- %s" % note for note in gaps] or [u"- 无" if lang == "zh" else u"- none"]
     elif unit["kind"] == "terms":
         hits = marks.get("terms") or ()
         for k, point in enumerate(draft["notes"]["knowledge_points"] or []):
@@ -803,11 +846,26 @@ def _parse_lines(lines, unit, case, remarks):
     if unit["kind"] == "card":
         card = OrderedDict()
         missing = OrderedDict()
+        extras = OrderedDict()      # the lists after the eight fields: conflicts, what is left unstated
         field = None
         for line in lines:
             bullet = _BULLET.match(line)
             keyed = None if bullet else _KEY_LINE.match(line)
             name = _match_key(keyed.group(1), CARD_KEYS) if keyed else None
+            word = keyed.group(1).strip().lower() if keyed and name is None else None
+            extra = "conflicts" if word in CONFLICT_NAMES else "unstated" if word in UNSTATED_NAMES else None
+            if extra:
+                field = extra
+                extras.setdefault(extra, [])
+                rest = keyed.group(2).strip()
+                if rest and not _NONE_FOUND.match(rest):
+                    extras[extra].append(rest)
+                continue
+            if field in ("conflicts", "unstated") and not name:
+                value = (line[bullet.end():] if bullet else line).strip()
+                if value and not _NONE_FOUND.match(value):
+                    extras[field].append(value)
+                continue
             if name:
                 field = name
                 rest = keyed.group(2).strip()
@@ -836,7 +894,9 @@ def _parse_lines(lines, unit, case, remarks):
             elif isinstance(card[name], list):
                 # ('局限：未报告' followed by real items: the items are what the model found)
                 card[name] = [v for v in card[name] if v.strip(u" -…") and not _missing_note(v)]
-        return {"card": card, "missing": missing}
+        content = {"card": card, "missing": missing}
+        content.update(extras)
+        return content
     if unit["kind"] == "terms":
         points = []
         for line in lines:
@@ -895,8 +955,9 @@ def compose(baseline, units, accepted, source):
     sections = OrderedDict((item["sec"], item) for item in draft["notes"]["sections"])
     missing = list(draft.get("missing") or [])
 
-    def declare(field, note):
-        missing[:] = [m for m in missing if m.get("field") != field]
+    def declare(field, note, keep=False):
+        if not keep:
+            missing[:] = [m for m in missing if m.get("field") != field]
         entry = OrderedDict([("field", field), ("kind", "not_reported"), ("note", note)])
         looked = re.search(u"(?:查过|检索过?|searched)\\s*[:：]?\\s*([^)）]+)", note, re.I)
         if looked:
@@ -929,6 +990,14 @@ def compose(baseline, units, accepted, source):
             for name, note in content.get("missing", {}).items():
                 draft["notes"]["card"][name] = [] if name in CARD_LIST_FIELDS else u""
                 declare("card." + name, note)
+            if content.get("conflicts") is not None:
+                settle(CONFLICT_FIELD)
+                for note in content["conflicts"]:
+                    missing.append(OrderedDict([("field", CONFLICT_FIELD), ("kind", "conflict"), ("note", note)]))
+            if content.get("unstated") is not None:
+                settle(UNSTATED_FIELD)
+                for note in content["unstated"]:
+                    declare(UNSTATED_FIELD, note, keep=True)
         elif unit["kind"] == "terms":
             if content["knowledge_points"]:
                 draft["notes"]["knowledge_points"] = list(content["knowledge_points"])

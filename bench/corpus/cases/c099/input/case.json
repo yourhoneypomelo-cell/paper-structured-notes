@@ -1,0 +1,58 @@
+{
+  "case_id": "testset-c099",
+  "paper_path": "materials/paper.pdf",
+  "language": "en",
+  "output_contract": {
+    "type": "object",
+    "required": [
+      "case_id",
+      "executive_summary",
+      "section_breakdown",
+      "structured_card",
+      "key_concepts",
+      "code_and_data_availability",
+      "evidence",
+      "uncertainty",
+      "status"
+    ],
+    "properties": {
+      "executive_summary": {
+        "type": "string",
+        "description": "At most 120 words covering question, method and main result with anchors"
+      },
+      "section_breakdown": {
+        "type": "array",
+        "description": "In paper section order; each item has section_title, purpose, gist, key_points (each anchored)"
+      },
+      "structured_card": {
+        "type": "object",
+        "description": "research_question, data_materials, methods, key_conditions, main_findings, conclusions, limitations, preconditions"
+      },
+      "key_concepts": {
+        "type": "array",
+        "description": "Deduplicated terms, aliases, types and anchored definitions"
+      },
+      "code_and_data_availability": {
+        "type": "string",
+        "description": "Code and data repository URLs"
+      },
+      "evidence": {
+        "type": "array",
+        "description": "Source locators and verbatim quotes"
+      },
+      "uncertainty": {
+        "type": "array",
+        "description": "Not reported, cannot determine and conflicts"
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "success",
+          "partial",
+          "cannot_determine",
+          "refused"
+        ]
+      }
+    }
+  }
+}

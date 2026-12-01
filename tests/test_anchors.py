@@ -86,7 +86,7 @@ def test_evidence_rows_locate_section_paragraph_and_sentence(ready_case):
     assert source_lines[row["source_line"] - 1].startswith("Table 1 shows the performance"), \
         "the line is where the paragraph starts"
     assert row["numbers_check"] == "pass"
-    assert "notes.card.main_findings[1]" in row["used_in"]
+    assert "paper_card.main_findings[1]" in row["used_in"]
 
 
 def test_notes_carry_resolved_references_not_raw_tags(ready_case):
@@ -118,7 +118,7 @@ def test_block_only_anchor_picks_the_matching_sentence(ready_case):
     code, out = ready_case.run("check")
     assert code == 0, out
     ready_case.run("finalize")
-    row = [r for r in ready_case.result()["evidence"] if "notes.card.main_findings[0]" in r["used_in"]][0]
+    row = [r for r in ready_case.result()["evidence"] if "paper_card.main_findings[0]" in r["used_in"]][0]
     assert row["quote"] == "At 220 °C the conversion dropped to 61.3%."
     assert row["sentence_selected_by"] == "auto"
 
@@ -135,9 +135,9 @@ def test_sentence_range_and_table_row_anchors(ready_case):
     assert code == 0, out
     ready_case.run("finalize")
     rows = ready_case.result()["evidence"]
-    first = [r for r in rows if "notes.card.main_findings[0]" in r["used_in"]][0]
+    first = [r for r in rows if "paper_card.main_findings[0]" in r["used_in"]][0]
     assert first["sentences"] == [2, 3] and "87.5%" in first["quote"] and "61.3%" in first["quote"]
-    second = [r for r in rows if "notes.card.main_findings[1]" in r["used_in"]][0]
+    second = [r for r in rows if "paper_card.main_findings[1]" in r["used_in"]][0]
     assert second["quote"] == "Co-9 | 9 | 87.5 | 81.2" and second["type"] == "table"
     assert "row3" in second["locator"]
 
@@ -211,7 +211,7 @@ def test_number_in_neighbouring_sentence_extends_the_anchor_and_is_recorded(read
     assert code == 0, out
     ready_case.run("finalize")
     result = ready_case.result()
-    row = [r for r in result["evidence"] if "notes.card.main_findings[0]" in r["used_in"]][0]
+    row = [r for r in result["evidence"] if "paper_card.main_findings[0]" in r["used_in"]][0]
     assert row["sentences"] == [2, 3]
     assert any(c["action"] == "anchor_extended" for c in result["change_records"])
 

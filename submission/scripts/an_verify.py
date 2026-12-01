@@ -694,7 +694,7 @@ def verify(draft, index, case, shown=None):
                             warnings.append(_issue(
                                 "anchor_equation", path,
                                 u"%s 是公式块：文字层常丢失分式、根号和上下标的结构，照它转述的公式可能是错的" % block_id,
-                                u"写这个公式算什么、编号和位置即可；公式本身以解释它的正文句为证据，不照文字层重写"))
+                                u"写出公式时按正文和公式块能确认的形式，读不全的部分注明“据原文重建，需核对”；解释它的正文句也作出处"))
                         elif block["type"] in ("heading", "title"):
                             warnings.append(_issue("anchor_heading", path,
                                                    u"%s 是标题，标题不是论断的证据" % block_id,
@@ -832,6 +832,7 @@ def verify(draft, index, case, shown=None):
     lowered = dict((str(k).lower(), k) for k in contract.keys())
     notes_directive = False
     short_paths = set()
+    fit_limits = {}
     field_names = [spec["name"] for spec in fields]
     for spec in fields:
         name = spec["name"]
@@ -912,6 +913,8 @@ def verify(draft, index, case, shown=None):
             # anchors are locators, not content: the limit is measured without them, and they are
             # rendered in the short form so the finished field stays close to the limit
             short_paths.add("contract." + str(key))
+            if limit[2]:
+                fit_limits["contract." + str(key)] = (limit[0], limit[1])
             own = measured_length(strip_tags(value), limit[1])
             unit = u"词" if limit[1] == "words" else u"字"
             if limit[2] and own > limit[0]:
@@ -1137,6 +1140,7 @@ def verify(draft, index, case, shown=None):
     report["_book"] = book
     report["_renders"] = renders
     report["_short_paths"] = short_paths
+    report["_fit_limits"] = fit_limits
     return report
 
 

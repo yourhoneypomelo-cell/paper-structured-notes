@@ -1,0 +1,30 @@
+{
+  "case_id": "testset-c083",
+  "paper_path": "materials/paper.tex",
+  "language": "zh",
+  "output_contract": {
+    "required": [
+      "case_id",
+      "overview",
+      "outline_notes",
+      "paper_card",
+      "key_terms",
+      "conflict_of_interest",
+      "code_and_data_availability",
+      "sources",
+      "uncertainty",
+      "status"
+    ],
+    "fields": {
+      "overview": "200 字以内的全文概述",
+      "outline_notes": "按论文原有章节顺序的笔记；每节含 title、gist、points",
+      "paper_card": "研究问题、数据来源、方法、关键条件、主要发现、结论、局限、成立前提",
+      "key_terms": "去重术语表，含缩写与出处",
+      "conflict_of_interest": "利益冲突声明",
+      "code_and_data_availability": "论文公开的代码仓库与数据集地址",
+      "sources": "每条关键笔记的页码、章节、段落或图表定位",
+      "uncertainty": "未报告、无法判断与冲突",
+      "status": "success, partial, cannot_determine, refused"
+    }
+  }
+}

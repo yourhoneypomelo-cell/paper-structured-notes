@@ -386,7 +386,7 @@ def build_template(case, index):
         contract[name] = directive if directive else _empty_for(spec)
     multi = len(index["documents"]) > 1
     sections = []
-    for section in note_sections(index):
+    for section in note_sections(index, appendix=True):
         entry = OrderedDict([("sec", section["id"])])
         if multi:
             entry["doc"] = section["doc"]

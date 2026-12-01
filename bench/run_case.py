@@ -45,7 +45,7 @@ BUDGET_TOKENS = 16384   # per response, reasoning included
 # Presets for --gateway: an OpenAI-compatible endpoint, the variable that holds its key, a default model.
 GATEWAYS = {
     "bohrium": {"provider": "bohrium-gateway", "base_url": "https://open.bohrium.com/openapi/model-gateway/v1",
-                "key_env": "BOHRIUM_MODEL_KEY", "model": "Qwen3.8-27B", "api": "openai-completions"},
+                "key_env": "BOHRIUM_MODEL_KEY", "model": "qwen3.8-27b", "api": "openai-completions"},
 }
 # Credentials of the harness's own route; removed from a run that is meant to use a gateway.
 DEEPSEEK_ENV = ("DEEPSEEK_API_KEY", "DEEPSEEK_BASE_URL", "DEEPSEEK_MODEL", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
@@ -100,6 +100,23 @@ def write_patch(path, skills_root, provider=None):
                   "    model: '%s'" % provider["model"]]
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(lines) + "\n")
+
+
+def folder_hash(folder, skip=("examples", "__pycache__")):
+    """SHA-256 over the relative paths and bytes of the files of a folder, so runs name the Skill version they used.
+
+    The sample output under examples/ is left out: it is regenerated from the program and changes no run.
+    """
+    import hashlib
+    digest = hashlib.sha256()
+    for base, dirs, files in os.walk(folder):
+        dirs[:] = sorted(d for d in dirs if d not in skip)
+        for name in sorted(files):
+            path = os.path.join(base, name)
+            digest.update(os.path.relpath(path, folder).replace("\\", "/").encode("utf-8") + b"\0")
+            with open(path, "rb") as fh:
+                digest.update(fh.read())
+    return digest.hexdigest()
 
 
 def summarize_events(path):
@@ -286,8 +303,8 @@ def main():
     if base in ("https://api.deepseek.com", "https://api.deepseek.com/v1"):
         env["DEEPSEEK_BASE_URL"] = "https://api.deepseek.com/anthropic"
     if provider:
-        for name in DEEPSEEK_ENV:   # a gateway run must not fall back to another account
-            env.pop(name, None)
+        for variable in DEEPSEEK_ENV:   # a gateway run must not fall back to another account
+            env.pop(variable, None)
     elif args.model:
         env["DEEPSEEK_MODEL"] = args.model
     events = os.path.join(run_dir, "events.jsonl")
@@ -323,6 +340,7 @@ def main():
         "base_url": provider["base_url"] if provider else None,
         "key_env": provider["key_env"] if provider else None,
         "shell": "Git Bash first on PATH, python3 shim" if shell_path else "bash of the machine",
+        "skill_sha256": folder_hash(os.path.join(skills_root, "weekly-skill")) if skills_root else None,
     }
     with open(os.path.join(run_dir, "run.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(summary, fh, ensure_ascii=False, indent=2)

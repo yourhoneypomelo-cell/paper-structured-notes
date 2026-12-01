@@ -289,7 +289,7 @@ def test_check_counts_every_missing_declaration(ready_case):
 
 def test_show_keeps_a_reduced_size_and_ends_with_the_drafting_rule(make_case):
     case = make_case()
-    case.run("prepare")
+    case.run("prepare", "--manual")
     code, out = case.run("show", "--max-chars", "600")
     assert "NEXT:" in out and "--max-chars 600" in out, "the continuation keeps the size the host can take"
     code, out = case.run("show", "--from", "B001")
