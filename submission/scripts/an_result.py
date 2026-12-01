@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 import os
 import re
+import time
 from collections import OrderedDict
 
 from an_common import PRODUCT, SKILL_NAME, VERSION, is_blank, is_placeholder, now_iso, sha256_file, write_json, write_text
@@ -211,6 +212,19 @@ def compute_status(case, index, draft, report, early=False):
         if state == "success" and required and declared * 2 >= required:
             state = "cannot_determine"
             reasons.append(u"%d 个必填字段中有 %d 个原文未提供依据" % (required, declared))
+        guided = draft.get("_guided") if isinstance(draft.get("_guided"), dict) else {}
+        kept = list(guided.get("by_program") or [])
+        if kept:
+            # units the model did not write hold sentences the program chose: faithful, but nobody's summary
+            sections = [u for u in guided.get("units") or [] if u.startswith("u")]
+            heavy = "card" in kept or 3 * len([u for u in kept if u.startswith("u")]) > len(sections)
+            if not guided.get("by_model"):
+                reasons.insert(0, u"模型没有写任何一步（没有草稿）：笔记是程序按原句选取的内容，未经整理")
+                state = "partial" if state == "success" else state
+            else:
+                reasons.append(u"%d 个单元（%s）保留的是程序按原句选取的内容，未经模型改写" % (len(kept), u"、".join(kept)))
+                if heavy and state == "success":
+                    state = "partial"
         if state == "success":
             reasons.append(u"合同字段全部填写或已声明缺失；锚点全部解析，数值与所引证据一致")
             if declared:
@@ -239,6 +253,21 @@ def compute_status(case, index, draft, report, early=False):
         ("unresolved", stats.get("refs_bad", 0)),
         ("evidence_entries", len(report["_book"].entries) if report else 0),
         ("numbers_checked", stats.get("numbers_checked", 0)), ("numbers_failed", stats.get("numbers_failed", 0))])
+    if report:
+        # counts a reader can check, no words of praise: what the notes hold and what is declared missing
+        align = report.get("alignment") or {}
+        expected = align.get("expected") or []
+        kinds = OrderedDict()
+        for decl in report.get("missing") or []:
+            kinds[decl["kind"]] = kinds.get(decl["kind"], 0) + 1
+        status["notes"] = OrderedDict([
+            ("sections_noted", len(align.get("noted") or [])),
+            ("main_sections_covered", "%d/%d" % (len(expected) - len(align.get("missing") or []), len(expected))),
+            ("section_order", "differs from the paper" if align.get("out_of_order") else "as in the paper"),
+            ("card_fields_filled", "%d/8" % int(report.get("card_filled") or 0)),
+            ("knowledge_points", (report.get("knowledge_points") or {}).get("total", 0)),
+            ("key_notes_with_anchor", "%d/%d" % (stats.get("key_notes_anchored", 0), stats.get("key_notes", 0))),
+            ("declared_missing", kinds)])
     status["human_takeover"] = takeover
     return status
 
@@ -510,15 +539,28 @@ def missing_value(decls, spec):
     return text
 
 
-def usage_summary(runs):
-    """How many times each command ran and how long the program itself took (model time not included)."""
+def usage_summary(runs, state_info=None):
+    """What the run cost, measured by the program: commands, its own seconds, wall time, units sent back.
+
+    `wall_seconds` runs from the first prepare of the case to this moment and so includes the model's
+    time; `script_seconds` is the program alone. `units_sent_back` counts the steps that were returned
+    for one correction (guided mode), `check` in `commands` the check rounds of a hand-written draft.
+    """
     counts = OrderedDict()
     seconds = 0.0
+    sent_back = 0
     for run in runs:
         counts[run["command"]] = counts.get(run["command"], 0) + 1
         seconds += float(run.get("seconds") or 0)
-    return OrderedDict([("generated_at", now_iso()), ("commands", counts),
-                        ("script_seconds", round(seconds, 2))])
+        if run["command"] == "step" and " retry " in (" %s " % (run.get("note") or "")):
+            sent_back += 1
+    summary = OrderedDict([("generated_at", now_iso()), ("commands", counts), ("script_seconds", round(seconds, 2))])
+    start = (state_info or {}).get("clock_start")
+    if start:
+        summary["wall_seconds"] = int(max(0.0, time.time() - float(start)))
+    if counts.get("step"):
+        summary["units_sent_back"] = sent_back
+    return summary
 
 
 def outline_for_result(index):
@@ -711,7 +753,7 @@ def build_result(paths, case, index, draft, report, state_info, draft_problems=N
     report_block["paths"] = paths.as_dict()
     report_block["environment"] = state_info.get("environment")
     report_block["reading"] = report["reading"] if report else None
-    report_block["timing"] = usage_summary(state_info.get("runs") or [])
+    report_block["timing"] = usage_summary(state_info.get("runs") or [], state_info)
     for key, value in envelope.items():
         if key == "status":
             # `status` is the state word unless the contract asks for an object under that name; the
@@ -732,6 +774,25 @@ def build_result(paths, case, index, draft, report, state_info, draft_problems=N
     result["skill_report"] = report_block
     result["_artifact_fields"] = artifact_fields
     result["_notes"] = notes
+    # The order of the keys. A reader, and a judge that is given the head of a long file, needs the state
+    # and its reasons first: they stand directly after case_id. The contract fields follow in the order of
+    # the contract, the one that holds the evidence table last among them, because that table is most of
+    # the file and buried whatever came after it. A check by rule does not depend on the order of keys.
+    status["evidence"] = OrderedDict([("field", evidence_field), ("entries", len(evidence)),
+                                      ("quotes", u"copied from the paper by the program, word for word")])
+    timing = report_block["timing"]
+    # what the run cost and what is left for a person, as measured (the platform records the model's side)
+    status["effort"] = OrderedDict([
+        ("wall_seconds", timing.get("wall_seconds")), ("commands", sum(timing["commands"].values())),
+        ("sent_back_for_correction", timing.get("units_sent_back", timing["commands"].get("check", 0))),
+        ("points_for_a_person", len(status.get("human_takeover") or []))])
+    contract_keys = [name for name in field_names if name in result]
+    order = ["case_id"] + [key for key in ("status", "status_detail") if key in result]
+    order += [key for key in contract_keys if key not in order and key not in evidence_fields]
+    order += [key for key in contract.keys() if key in result and key not in order and key not in evidence_fields]
+    order += [key for key in contract_keys if key in evidence_fields and key not in order]
+    order += [key for key in result if key not in order]
+    result = OrderedDict((key, result[key]) for key in order)
     return result, status
 
 
@@ -739,6 +800,26 @@ def build_result(paths, case, index, draft, report, state_info, draft_problems=N
 
 def _md_escape(text):
     return str(text).replace("|", "\\|").replace("\n", " ")
+
+
+def digest_line(status):
+    """One line of counts for the head of the notes and the closing report: what was noted, checked, declared."""
+    notes = status.get("notes")
+    if not notes:
+        return u""
+    anchors = status.get("anchors") or {}
+    parts = [u"章节笔记 %d 节（一级章节 %s，顺序%s）" % (
+                 notes["sections_noted"], notes["main_sections_covered"],
+                 u"与论文一致" if notes["section_order"] == "as in the paper" else u"与论文不一致"),
+             u"卡片字段 %s" % notes["card_fields_filled"], u"知识点 %d 条" % notes["knowledge_points"],
+             u"关键笔记带出处 %s" % notes["key_notes_with_anchor"],
+             u"出处 %d 处、无法定位 %d 处" % (anchors.get("references", 0), anchors.get("unresolved", 0)),
+             u"数值核对 %d 个、未通过 %d 个" % (anchors.get("numbers_checked", 0), anchors.get("numbers_failed", 0)),
+             u"引文 %d 条由程序从原文逐字复制" % anchors.get("evidence_entries", 0)]
+    declared = notes.get("declared_missing") or {}
+    if declared:
+        parts.append(u"声明缺失：" + u"、".join(u"%s %d" % (UNCERTAINTY_LABELS.get(kind, kind), count) for kind, count in declared.items()))
+    return u"｜".join(parts)
 
 
 def notes_markdown(case, index, result_notes, status, evidence, uncertainty):
@@ -749,6 +830,11 @@ def notes_markdown(case, index, result_notes, status, evidence, uncertainty):
     lines.append("")
     lines.append(u"- case_id：%s" % case["case_id"])
     lines.append(u"- 状态：%s（%s）" % (status["label"], u"；".join(status["reasons"])))
+    digest = digest_line(status)
+    if digest:
+        lines.append(u"- 核验摘要：%s" % digest)
+    for point in (status.get("human_takeover") or [])[:3]:
+        lines.append(u"- 需人工确认：%s" % point)
     for item in index["documents"]:
         pages = (u"%s 页" % item["pages"]) if item.get("pages") else u"无页码（按源文件行号定位）"
         lines.append(u"- 来源：%s，%s，提取器 %s，sha256 %s" % (

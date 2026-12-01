@@ -119,6 +119,29 @@ def test_frontmatter_has_valid_name_and_description():
         assert word in description, "the description should carry the trigger word %s" % word
 
 
+def test_frontmatter_is_one_the_harness_will_not_drop():
+    """DeepSeek Harness ignores a Skill file, with a log line only, when its first line is not '---', when the
+    name is not kebab-case, or when one of three camelCase invocation keys is present; the catalogue shows the
+    name and the description cut at 500 characters and never shows whenToUse (read in its source and guide)."""
+    raw = open(os.path.join(SUBMISSION, "SKILL.md"), "rb").read()
+    assert raw[:4] == b"---\n", "no byte-order mark, no blank line, LF line ends: %r" % raw[:6]
+    fields, _ = frontmatter()
+    assert fields["name"] == "weekly-skill", "the contest installs the Skill in /skills/weekly-skill"
+    for key in ("whenToUse", "disableModelInvocation", "modelInvocable", "userInvocable"):
+        assert key not in fields, "%s would hide the Skill from the model or is never shown to it" % key
+    shown = re.sub(r"\s+", " ", fields["description"].strip("\"'"))
+    assert len(shown.encode("utf-16-le")) // 2 <= 500, "the catalogue cuts the description at 500 characters"
+    assert shown.startswith(u"凡任务涉及论文总结"), "the trigger stands in the first words, which are what a model reads of a catalogue"
+
+
+def test_skill_names_the_exceptions_in_the_words_of_the_task():
+    """The task statement lists the exceptions it scores; each has a row in the failure table."""
+    _, body = frontmatter()
+    table = body.split("## Failure modes", 1)[1].split("\n## ", 1)[0]
+    for word in (u"扫描件", u"加密", u"权限受限", u"双栏错序", u"图表或公式缺失", u"超长文", u"非中文论文"):
+        assert word in table, word
+
+
 def test_frontmatter_parses_as_yaml():
     yaml = pytest.importorskip("yaml")
     text = read("SKILL.md")

@@ -104,7 +104,7 @@ def test_name_without_a_counterpart_gives_the_plain_directive_and_says_so(make_c
     assert value == "@notes.card" and unmatched == [u"覆盖范围", u"组织方式"]
     case = make_case(contract=[{"name": "summary"}, {"name": "paper_card", "type": "object", "description": description},
                                {"name": "status"}])
-    code, out = case.run("prepare")
+    code, out = case.run("prepare", "--manual")
     assert template_of(case)["contract"]["paper_card"] == "@notes.card"
     line = [l for l in out.splitlines() if l.strip().startswith("paper_card")][0]
     assert u"覆盖范围、组织方式" in line and u"没有对应的键" in line
@@ -135,7 +135,7 @@ def test_template_is_prefilled_and_prepare_lists_the_readable_keys(make_case):
         "knowledge_points": u"术语、缩写与同义写法、定义、出处",
         "status": u"success 或 partial"}}
     case = make_case(contract=contract)
-    code, out = case.run("prepare")
+    code, out = case.run("prepare", "--manual")
     assert code == 0
     fields = template_of(case)["contract"]
     assert fields["section_notes"] == {"@notes.sections": {"section": "title", "purpose": "role", "key_points": "points"}}

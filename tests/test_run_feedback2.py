@@ -297,12 +297,30 @@ def test_show_keeps_a_reduced_size_and_ends_with_the_drafting_rule(make_case):
     assert u"每次 write 不超过四千字" in out and "draft.part2.json" in out
 
 
-def test_skill_states_the_write_limit_and_the_raised_mark():
-    text = io.open(os.path.join(SUBMISSION, "SKILL.md"), encoding="utf-8").read()
+def test_manual_page_states_the_write_limit_and_the_raised_mark():
+    """These rules belong to the hand-written draft; the guided steps print theirs where they apply."""
+    text = io.open(os.path.join(SUBMISSION, "references", "manual-draft.md"), encoding="utf-8").read()
     assert u"每次 write 不超过四千字" in text and "16384" in text
     assert "draft.part2.json" in text and "draft.part3.json" in text
     assert u"`^` 表示后面的字符在原文里是上标" in text
     assert "CASE LABELS" in text and "LABEL CHECK" not in text
+    assert "16384" in io.open(os.path.join(SUBMISSION, "SKILL.md"), encoding="utf-8").read()
+
+
+def test_guided_step_explains_the_raised_mark_and_table_rows_where_the_source_has_them(make_case):
+    paper = (u"# 表与上标\n\n## 摘要\n\n本文测量了三种样品的面积。\n\n## 1 结果\n\n样品的比表面积为 215 m^2/g，孔径分布见下表。\n\n"
+             u"| 样品 | 面积 |\n| --- | --- |\n| A | 215 |\n| B | 190 |\n\n面积越大活性越高。\n\n## 参考文献\n\n[1] 某人. 某文. 2020.\n")
+    case = make_case(paper=paper)
+    case.run("prepare")
+    code, out = case.run("step")
+    assert "table" in out and u"| 分隔单元格" in out, out[:600]
+    if "^" in out.split(u"这一步怎么写")[0]:
+        assert u"^ 表示后面的字符在原文里是上标" in out
+    plain = make_case(paper=u"# 朴素的论文\n\n## 摘要\n\n本文研究了一个问题。\n\n## 1 结果\n\n转化率达到 87.5%。温度降低时转化率下降。\n\n"
+                            u"## 参考文献\n\n[1] 某人. 某文. 2020.\n")
+    plain.run("prepare")
+    code, out = plain.run("step")
+    assert u"| 分隔单元格" not in out and u"是上标" not in out, "a rule is printed only where the source needs it"
 
 
 def test_source_blocks_file_explains_the_raised_mark(make_case):

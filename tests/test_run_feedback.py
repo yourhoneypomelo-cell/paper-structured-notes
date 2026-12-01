@@ -118,16 +118,26 @@ def test_label_conflict_stated_in_the_draft_is_listed_once(make_case):
 
 def test_prepare_names_the_field_to_use_for_a_label_conflict(make_case):
     case = make_case(case_extra={"domain": "polymer membranes"})
-    code, out = case.run("prepare")
+    code, out = case.run("prepare", "--manual")
     assert "LABEL CHECK" in out
     assert '{"field": "domain", "kind": "conflict"' in out
+
+
+def test_guided_run_records_a_label_conflict_without_the_model(make_case):
+    """In guided mode the program records the conflict itself; the model is not asked to write a declaration."""
+    case = make_case(case_extra={"domain": "polymer membranes"})
+    code, out = case.run("prepare")
+    assert "LABEL CHECK" in out and u"程序会在结果里记为材料冲突" in out and '"kind": "conflict"' not in out
+    case.run("finalize")
+    found = conflicts(case.result())
+    assert len(found) == 1 and "polymer membranes" in found[0]["detail"]
 
 
 # ----------------------------------------------------------------------------- what prepare explains
 
 def test_prepare_says_what_each_directive_puts_into_the_result(make_case):
     case = make_case()
-    code, out = case.run("prepare")
+    code, out = case.run("prepare", "--manual")
     lines = dict((l.split()[0], l) for l in out.splitlines() if l.strip().startswith("@"))
     assert u"证据表" in lines["@evidence"] and u"定位" in lines["@evidence"]
     assert u"输入材料清单" in lines["@sources"]

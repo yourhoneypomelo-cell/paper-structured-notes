@@ -10,7 +10,7 @@
 | `input/case.json` | 示例案例：`case_id`、材料、语言、8 个合同字段 |
 | `input/task.md` | 示例任务说明 |
 | `input/paper.md` | 虚构短文，48 行，摘要加 5 个正文章节，1 张表 |
-| `draft.example.json` | 示例草稿：模型按 `SKILL.md` 应该写出的东西 |
+| `draft.example.json` | 示例草稿：手写整份草稿时（`references/manual-draft.md`）模型应该写出的东西 |
 | `result.example.json` | 示意输出：用上面的输入和草稿实际运行得到的 `result.json`，加了示例声明 |
 | `notes.example.md` | 示意输出：同一次运行得到的 `notes.md`，加了示例声明 |
 
@@ -18,8 +18,23 @@
 
 在 Skill 目录下执行。`WORK` 和 `OUT` 换成任意空目录；评测环境里不用这三个参数。
 
+默认的分步流程（`SKILL.md` 讲的那一种）：
+
 ```bash
 python3 scripts/anchornote.py prepare --input examples/minimal/input --work WORK --out OUT
+python3 scripts/anchornote.py step --work WORK          # 给出第 1 步：原文、写法、一条填好内容的命令
+python3 scripts/anchornote.py step --work WORK <<'AN_END'
+要点：
+- 把它给出的要点改写成自己的一句话，出处照它给的写
+概括：这一节的一句总括
+AN_END
+python3 scripts/anchornote.py finalize --work WORK      # 任何时候都可以定稿；没写的步骤保留程序选的原句
+```
+
+示意输出是用另一条路得到的：手写整份草稿。它只需要一个输入文件，所以适合放在这里复现：
+
+```bash
+python3 scripts/anchornote.py prepare --manual --input examples/minimal/input --work WORK --out OUT
 python3 scripts/anchornote.py show --work WORK
 cp examples/minimal/draft.example.json WORK/an/draft.json      # 真实使用时这一步由模型写草稿
 python3 scripts/anchornote.py check --work WORK

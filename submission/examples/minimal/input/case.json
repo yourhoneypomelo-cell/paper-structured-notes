@@ -1,16 +1,50 @@
 {
   "case_id": "example-minimal-001",
   "note": "示例输入，仅用于演示接口；不是正式评测案例",
-  "materials": ["paper.md"],
+  "materials": [
+    "paper.md"
+  ],
   "language": "zh",
   "output_contract": [
-    {"name": "summary", "type": "string", "description": "全文摘要，200 字以内"},
-    {"name": "section_notes", "type": "array", "description": "按论文原有章节的笔记"},
-    {"name": "paper_card", "type": "object", "description": "研究问题、数据、方法、主要发现、局限"},
-    {"name": "knowledge_points", "type": "array", "description": "术语与缩写"},
-    {"name": "funding", "type": "string", "description": "经费来源"},
-    {"name": "evidence", "type": "array", "description": "关键笔记的原文定位"},
-    {"name": "uncertainty", "type": "array", "description": "未报告与不确定项"},
-    {"name": "status", "type": "object", "description": "运行状态与原因"}
+    {
+      "name": "summary",
+      "type": "string",
+      "description": "全文摘要，200 字以内"
+    },
+    {
+      "name": "section_notes",
+      "type": "array",
+      "description": "按论文原有章节的笔记"
+    },
+    {
+      "name": "paper_card",
+      "type": "object",
+      "description": "研究问题、数据、方法、主要发现、局限"
+    },
+    {
+      "name": "knowledge_points",
+      "type": "array",
+      "description": "术语与缩写"
+    },
+    {
+      "name": "funding",
+      "type": "string",
+      "description": "经费来源"
+    },
+    {
+      "name": "evidence",
+      "type": "array",
+      "description": "关键笔记的原文定位"
+    },
+    {
+      "name": "uncertainty",
+      "type": "array",
+      "description": "未报告与不确定项"
+    },
+    {
+      "name": "status",
+      "type": "string",
+      "description": "运行状态：success、partial、cannot_determine 或 refused"
+    }
   ]
 }

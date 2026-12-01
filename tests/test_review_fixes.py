@@ -469,6 +469,16 @@ REVIEW_MD = u"""# 钙钛矿太阳能电池稳定性研究进展
 """
 
 
+def step_to(case, unit_id):
+    """Guided mode: leave the units before `unit_id` to the program and return the output that opens it."""
+    code, out = case.run("step")
+    for _ in range(30):
+        if u"步（%s）" % unit_id in out:
+            return out
+        code, out = case.run("step", "--skip")
+    raise AssertionError("unit %s was not reached: %s" % (unit_id, out[-300:]))
+
+
 def test_review_article_gets_the_meaning_of_the_card_fields_for_a_review(make_case):
     case = make_case(paper=REVIEW_MD)
     code, out = case.run("prepare")
@@ -477,7 +487,10 @@ def test_review_article_gets_the_meaning_of_the_card_fields_for_a_review(make_ca
     assert kind["kind"] == "review" and any(u"进展" in s or u"综述" in s for s in kind["signals"])
     line = [l for l in out.splitlines() if l.startswith("PAPER KIND")]
     assert line and u"综述" in line[0]
-    assert u"不要把“没有做实验”写成局限" in out, "what does not fit a review is not a gap of the review"
+    # a rule is printed where it applies: with the card step in guided mode, with prepare for a hand-written draft
+    assert u"不要把“没有做实验”写成局限" in step_to(case, "card"), "what does not fit a review is not a gap of the review"
+    code, manual = make_case(paper=REVIEW_MD).run("prepare", "--manual")
+    assert u"不要把“没有做实验”写成局限" in manual
 
 
 def test_research_article_gets_no_review_hint(make_case):
@@ -584,7 +597,12 @@ def test_prepare_warns_once_when_the_paper_has_formula_blocks(make_case):
     code, out = case.run("prepare")
     assert code == 0
     assert [b["label"] for b in case.index()["blocks"] if b["type"] == "equation"] == ["Eq. (1)"]
-    assert out.count("FORMULAS:") == 1 and u"不要照 equation 块重写公式" in out
+    assert out.count("FORMULAS:") == 1
+    # how to note a formula is said in the step that shows one, and by prepare for a hand-written draft
+    code, step = case.run("step")
+    assert "equation" in step and u"不要照 equation 块重写公式" in step
+    code, manual = case.run("prepare", "--manual")
+    assert manual.count("FORMULAS:") == 1 and u"不要照 equation 块重写公式" in manual
 
 
 # ----------------------------------------------------------------------------- formulas among the text
@@ -1185,8 +1203,13 @@ def test_skill_md_first_step_is_a_command_that_can_be_copied():
     text = open(os.path.join(root, "SKILL.md"), encoding="utf-8").read()
     assert "python3 /skills/weekly-skill/scripts/anchornote.py prepare" in text
     assert "SK/scripts" not in text, "no placeholder the model would have to replace"
+    # the guided loop: what ends a unit, what ends the steps, what ends the run
+    for word in ("AN_END", "ALL UNITS DONE", "REPORT"):
+        assert word in text, "SKILL.md names what the commands print: " + word
+    # the hand-written draft has its own page, with the marks of its commands
+    manual = open(os.path.join(root, "references", "manual-draft.md"), encoding="utf-8").read()
     for word in ("===== NEXT =====", "CHECK PASSED", "FINALIZE: status="):
-        assert word in text, "the step names what its command prints when it is done: " + word
+        assert word in manual, "the step names what its command prints when it is done: " + word
 
 
 # ----------------------------------------------------------------------------- hyphens at line ends

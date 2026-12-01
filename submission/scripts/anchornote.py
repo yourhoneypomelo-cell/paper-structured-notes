@@ -15,6 +15,7 @@ Standard library only for the program itself; PDF extraction uses whichever extr
 from __future__ import annotations
 
 import argparse
+import glob
 import json
 import os
 import re
@@ -39,6 +40,8 @@ from an_extract import extract_material, probe_tools  # noqa: E402
 from an_index import (READABLE_TYPES, block_map, build_index, outline_text, reading_copy, render_block,  # noqa: E402
                       section_header, section_map)
 from an_result import auto_draft, build_result, write_outputs  # noqa: E402
+import an_guide  # noqa: E402
+from an_draft import AUTO_NAME  # noqa: E402
 from an_verify import public_report, verify  # noqa: E402
 
 PY = "python3" if os.name != "nt" else "python"
@@ -47,6 +50,8 @@ _HINT = {"flags": ""}
 
 
 def _quote(path):
+    # (a backslash is an escape in a POSIX shell, and Python on Windows takes forward slashes)
+    path = path.replace("\\", "/") if os.name == "nt" else path
     return '"%s"' % path if re.search(r"\s", path) else path
 
 
@@ -115,6 +120,13 @@ def clock_line(state, command=None):
             advice = u"时间过半：结果已写出，除非发现明显错误，到此为止，直接汇报"
         else:
             advice = u"时间紧：结果已写出，不要再改，直接汇报"
+    elif command == "step":
+        if used < TIME_HALF:
+            advice = u"时间充裕，照 step 给出的这一步做"
+        elif used < TIME_TIGHT:
+            advice = u"时间过半：每步写短一些（要点 2 条即可），不要回头改已经收下的步骤"
+        else:
+            advice = u"时间紧：现在就运行 finalize，没写的步骤保留程序的选择"
     elif used < TIME_HALF:
         advice = u"时间充裕，按流程继续"
     elif used < TIME_TIGHT:
@@ -228,6 +240,30 @@ def cmd_prepare(args):
     write_text(paths.an("outline.md"), outline_text(index) + "\n")
     template = build_template(case, index)
     write_json(paths.an(TEMPLATE_NAME), template)
+    # Guided mode: a complete draft of the program's own choice and the plan of units. A weak model that
+    # writes nothing still ends with this draft; one that follows `step` replaces it unit by unit.
+    guide = guided_draft = None
+    try:
+        baseline = an_guide.baseline_draft(case, index)
+        previous = load_json_file(paths.an(GUIDE_NAME), None)
+        if isinstance(previous, dict) and previous.get("doc_hashes") == state["doc_hashes"]:
+            guide = previous        # a second prepare on the same material keeps what was accepted
+        else:
+            guide = OrderedDict([("version", 2), ("doc_hashes", state["doc_hashes"]),
+                                 ("units", an_guide.plan_units(case, index, baseline)), ("open", None),
+                                 ("tries", OrderedDict()), ("misses", OrderedDict()), ("accepted", OrderedDict()),
+                                 ("source", OrderedDict()), ("clock", OrderedDict())])
+            for stale in glob.glob(os.path.join(paths.an_dir, "units", "*.txt")):
+                try:
+                    os.remove(stale)        # units written for another paper are not handed in for this one
+                except OSError:
+                    pass
+            state["finalized"] = False
+        write_json(paths.an(BASELINE_NAME), baseline)
+        guided_draft = _save_guide(paths, guide, baseline)
+    except Exception:
+        write_text(paths.an("crash.log"), traceback.format_exc())
+        guide = guided_draft = None
     shown, shown_data = load_shown(paths)
     if shown_data.get("doc_hashes") != state["doc_hashes"]:
         shown, shown_data = set(), {"doc_hashes": state["doc_hashes"], "cursor": None, "skimmed": 0}
@@ -237,9 +273,11 @@ def cmd_prepare(args):
     # an honest partial result before any reading, so a run that stops early still leaves one
     early_note = None
     try:
-        existing, _, _ = load_draft(paths.an_dir, contract_names(case))
-        if existing is None:
-            draft = normalize_draft(auto_draft(case, index))
+        hand = [f for f in glob.glob(os.path.join(paths.an_dir, "draft*.json"))
+                if os.path.basename(f) not in (TEMPLATE_NAME, AUTO_NAME)]
+        if not hand:
+            draft = normalize_draft(_copy(guided_draft) if guided_draft is not None else auto_draft(case, index),
+                                    contract_names(case))
             report = verify(draft, index, case, None)
             result, status = build_result(paths, case, index, draft, report, state, early=True)
             write_outputs(paths, case, index, result, status, report)
@@ -257,6 +295,9 @@ def cmd_prepare(args):
     record_run(paths, state, "prepare", started)
 
     stats = index["stats"]
+    # Guided mode prints the case in brief: every line a weak model reads and does not need is one more
+    # thing it may act on. The full print (task, case.json, outline, template) comes with --manual.
+    guided = guide is not None and not getattr(args, "manual", False)
     out.add("%s %s prepare: done in %.1fs" % (PRODUCT, VERSION, time.time() - started))
     out.add("PATHS  input=%s  work=%s  output=%s" % (paths.input_dir, paths.an_dir, paths.out_dir))
     for note in paths.notes:
@@ -273,11 +314,11 @@ def cmd_prepare(args):
         text = case["task_text"].strip()
         out.add("")
         out.add("===== TASK (%s, %d chars) =====" % (os.path.basename(case["task_file"] or "task"), len(text)))
-        limit = 6500
+        limit = 1200 if guided else 6500
         out.add(text[:limit])
         if len(text) > limit:
             out.add("…(+%d chars; read the rest with the read tool: %s)" % (len(text) - limit, case["task_file"]))
-    if case["case"] is not None:
+    if case["case"] is not None and not guided:
         compact = json.dumps(compact_json(case["case"], 320), ensure_ascii=False, indent=1)
         out.add("")
         out.add("===== CASE.JSON (%s; long strings clipped) =====" % (case["case_file"]))
@@ -291,7 +332,7 @@ def cmd_prepare(args):
         facts = [f for f in (spec.get("type"), "required" if spec["required"] else "optional") if f]
         line = " %d. %s [%s]" % (i, spec["name"], ", ".join(facts))
         if spec.get("description"):
-            line += " — " + clip(spec["description"], 260)
+            line += " — " + clip(spec["description"], 100 if guided else 260)
         if spec.get("enum"):
             line += "  enum=%s" % json.dumps(spec["enum"], ensure_ascii=False)
         out.add(line)
@@ -299,7 +340,10 @@ def cmd_prepare(args):
         out.add("  note: " + note)
     if contract["files"]:
         out.add("  files named by the contract: " + ", ".join(contract["files"]))
-    out.add("  result.json 必须含 case_id 和以上每个字段；字段写在 draft.json 的 contract 里。")
+    if guided:
+        out.add(u"  result.json 由程序写出，含 case_id 和以上每个字段；你只做下面 PLAN 里的步骤。")
+    else:
+        out.add("  result.json 必须含 case_id 和以上每个字段；字段写在 draft.json 的 contract 里。")
 
     out.add("")
     out.add("===== MATERIAL: %d document(s) indexed, %d blocks, %d readable, about %d tokens =====" % (
@@ -322,17 +366,29 @@ def cmd_prepare(args):
         if mismatches:
             out.add("  LABEL CHECK: 这些标签的用词在论文正文中一次也没出现 → " + "; ".join(
                 "%s=“%s”" % (m["key"], m["value"]) for m in mismatches[:6]))
-        out.add("  标签只是线索：读完后对照论文实际内容；标签与原文不符时以原文为准，不按标签补造，"
-                "并在 missing 里声明：{\"field\": \"%s\", \"kind\": \"conflict\", \"note\": \"论文实际讲的是…\"}。" % (
-                    (mismatches or case["labels"])[0]["key"]))
+        if guided:
+            out.add(u"  标签只是线索，以论文实际内容为准，不按标签补造；标签与原文不符时，程序会在结果里记为材料冲突。")
+        else:
+            out.add("  标签只是线索：读完后对照论文实际内容；标签与原文不符时以原文为准，不按标签补造，"
+                    "并在 missing 里声明：{\"field\": \"%s\", \"kind\": \"conflict\", \"note\": \"论文实际讲的是…\"}。" % (
+                        (mismatches or case["labels"])[0]["key"]))
     if case["scope"]:
         out.add("EVIDENCE SCOPE in case.json: " + clip(json.dumps([s["value"] for s in case["scope"]],
                                                                  ensure_ascii=False), 400))
     out.add("")
-    out.add("===== OUTLINE (论文自身的章节；引用块号 B###) =====")
-    out.add(clip(outline_text(index), 5200))
     kind = index.get("paper_kind") or {}
-    if kind.get("kind") == "review":
+    if guided:
+        # the plan below lists the sections; here only what each document is
+        for line in outline_text(index).split("\n"):
+            if line.startswith(("DOC ", "REFERRED TO BUT NOT EXTRACTED")) or line.strip().startswith("title:"):
+                out.add(clip(line, 300))
+        if kind.get("kind") == "review":
+            out.add(u"PAPER KIND: 看起来是综述（依据：%s）。读完自己判断：不是综述就忽略这一行；"
+                    u"是综述，写卡片的那一步会说明各字段怎么填。" % u"；".join(kind["signals"]))
+    else:
+        out.add("===== OUTLINE (论文自身的章节；引用块号 B###) =====")
+        out.add(clip(outline_text(index), 5200))
+    if kind.get("kind") == "review" and not guided:
         # a review has no data or experiments of its own: what the card fields mean there
         out.add(u"PAPER KIND: 看起来是综述（依据：%s）。读完自己判断：不是综述就忽略这几行；"
                 u"是综述，它没有自己的数据和实验，卡片各字段这样填：" % u"；".join(kind["signals"]))
@@ -343,53 +399,61 @@ def cmd_prepare(args):
         out.add(u"  limitations=这篇综述自身的局限和它指出的空白；preconditions=这些判断依赖的前提。"
                 u"不要把“没有做实验”写成局限：综述本来就不做实验。")
     equations = sum(1 for b in index["blocks"] if b["type"] == "equation")
-    if equations:
+    if equations and guided:
+        out.add(u"FORMULAS: 本文有 %d 个公式块，文字层可能丢失分式、根号和上下标的结构；遇到公式的那一步会说明怎么记。" % equations)
+    if equations and not guided:
         out.add(u"FORMULAS: 本文有 %d 个公式块。公式的文字层常丢失分式、根号、上下标的结构（三次根号下的分式会读成一串"
                 u"符号）：笔记里写公式算什么、编号和位置，以解释它的正文句为证据，不要照 equation 块重写公式。" % equations)
 
-    if index["blocks"]:
+    if not guided:
+        if index["blocks"]:
+            out.add("")
+            out.add("===== DRAFT TEMPLATE (%s) =====" % paths.an(TEMPLATE_NAME))
+            out.add(clip(_template_text(template), 5200))
+            out.add("sections 清单 = 论文正文的全部一级章节；篇幅大的一级章节另列出它的二级小节。可按目录再加其他小节，顺序须与论文一致。")
+            out.add("模板里预填的指令是按字段名和字段说明选的；对照合同的说明，不合适就换。每个指令放进结果的内容：")
+            for name, meaning in DIRECTIVE_HELP.items():
+                out.add("  %-24s %s" % (name, meaning))
+            out.add("  字段映射改键名：{\"@notes.card\": {\"研究问题\": \"research_question\", \"局限\": \"limitations\"}}，"
+                    "左边是合同要的键名（可以是中文），右边是笔记包里的键名")
+            out.add("  可读的键：" + "；".join("%s: %s" % (name[len("@notes."):], ", ".join(MAPPABLE[name]))
+                                        for name in ("@notes.sections", "@notes.card", "@notes.knowledge_points")))
+            for spec in case["contract"]["fields"]:
+                proposal, unmatched = pack_directive(spec)
+                if proposal and unmatched:
+                    out.add(u"  %s：说明里点名的“%s”在笔记包里没有对应的键。模板先填了 %s；需要这些键名时"
+                            u"改成字段映射（右边选最接近的键），或自己写这个字段。" % (
+                                spec["name"], u"、".join(unmatched), proposal))
+            out.add("missing kinds: " + ", ".join(MISSING_KINDS.keys()) + "；同一字段可以有多条声明")
+        chunks = _chunks_needed(index["blocks"])
         out.add("")
-        out.add("===== DRAFT TEMPLATE (%s) =====" % paths.an(TEMPLATE_NAME))
-        out.add(clip(_template_text(template), 5200))
-        out.add("sections 清单 = 论文正文的全部一级章节；篇幅大的一级章节另列出它的二级小节。可按目录再加其他小节，顺序须与论文一致。")
-        out.add("模板里预填的指令是按字段名和字段说明选的；对照合同的说明，不合适就换。每个指令放进结果的内容：")
-        for name, meaning in DIRECTIVE_HELP.items():
-            out.add("  %-24s %s" % (name, meaning))
-        out.add("  字段映射改键名：{\"@notes.card\": {\"研究问题\": \"research_question\", \"局限\": \"limitations\"}}，"
-                "左边是合同要的键名（可以是中文），右边是笔记包里的键名")
-        out.add("  可读的键：" + "；".join("%s: %s" % (name[len("@notes."):], ", ".join(MAPPABLE[name]))
-                                    for name in ("@notes.sections", "@notes.card", "@notes.knowledge_points")))
-        for spec in case["contract"]["fields"]:
-            proposal, unmatched = pack_directive(spec)
-            if proposal and unmatched:
-                out.add(u"  %s：说明里点名的“%s”在笔记包里没有对应的键。模板先填了 %s；需要这些键名时"
-                        u"改成字段映射（右边选最接近的键），或自己写这个字段。" % (
-                            spec["name"], u"、".join(unmatched), proposal))
-        out.add("missing kinds: " + ", ".join(MISSING_KINDS.keys()) + "；同一字段可以有多条声明")
-    chunks = _chunks_needed(index["blocks"])
-    out.add("")
-    out.add("===== NEXT =====")
-    if not index["blocks"]:
-        out.add("论文没有可读文本。不要编造内容：在 %s 的 missing 里逐个声明合同字段（kind=material_missing 或" % paths.an(DRAFT_NAME))
-        out.add("cannot_determine，note 写原因），然后运行 %s 和 %s。" % (cmdline("check"), cmdline("finalize")))
-    else:
-        pending = [d for d in index["documents"] if (d["diag"].get("pages_pending") or [])]
-        if pending:
-            # (the warning above names the pages; without this line NEXT sent the model on to `show`)
-            out.add(u"0. 还有页没读完（见上面的 warning）：先再运行一次 %s ，它从断点继续；提示消失后再往下做。" % cmdline("prepare"))
-        if not any(s["kind"] == "body" for s in index["sections"]):
-            out.add(u"   目录里没有 [body] 章节（没识别出标题）：笔记按页或按出现顺序组织，并在 missing 里声明 "
-                    u"{\"field\": \"sections\", \"kind\": \"cannot_determine\", \"note\": \"未识别出章节标题\"}。")
-        out.add("1. 读原文：%s    （重复执行直到出现 END，约 %d 次）" % (cmdline("show"), chunks))
-        if stats["est_tokens"] > 60000:
-            out.add("   长文：先 %s 通读要点，再对要引用的章节用 show --section S# 精读。" % cmdline("show --skim"))
-        out.add("2. 写草稿：用 write 工具写 %s（照上面的模板；每条要点句末加 [@B###] 或 [@B###.句号]）" % paths.an(DRAFT_NAME))
-        out.add("3. 校验：%s    有 ERROR 就改草稿再校验" % cmdline("check"))
-        out.add("4. 定稿：%s" % cmdline("finalize"))
-        out.add("查证据或核实“原文未报告”：%s" % cmdline('find "关键词|keyword"'))
+        out.add("===== NEXT =====")
+        if not index["blocks"]:
+            out.add("论文没有可读文本。不要编造内容：在 %s 的 missing 里逐个声明合同字段（kind=material_missing 或" % paths.an(DRAFT_NAME))
+            out.add("cannot_determine，note 写原因），然后运行 %s 和 %s。" % (cmdline("check"), cmdline("finalize")))
+        else:
+            pending = [d for d in index["documents"] if (d["diag"].get("pages_pending") or [])]
+            if pending:
+                # (the warning above names the pages; without this line NEXT sent the model on to `show`)
+                out.add(u"0. 还有页没读完（见上面的 warning）：先再运行一次 %s ，它从断点继续；提示消失后再往下做。" % cmdline("prepare"))
+            if not any(s["kind"] == "body" for s in index["sections"]):
+                out.add(u"   目录里没有 [body] 章节（没识别出标题）：笔记按页或按出现顺序组织，并在 missing 里声明 "
+                        u"{\"field\": \"sections\", \"kind\": \"cannot_determine\", \"note\": \"未识别出章节标题\"}。")
+            out.add("1. 读原文：%s    （重复执行直到出现 END，约 %d 次）" % (cmdline("show"), chunks))
+            if stats["est_tokens"] > 60000:
+                out.add("   长文：先 %s 通读要点，再对要引用的章节用 show --section S# 精读。" % cmdline("show --skim"))
+            out.add("2. 写草稿：用 write 工具写 %s（照上面的模板；每条要点句末加 [@B###] 或 [@B###.句号]）" % paths.an(DRAFT_NAME))
+            out.add("3. 校验：%s    有 ERROR 就改草稿再校验" % cmdline("check"))
+            out.add("4. 定稿：%s" % cmdline("finalize"))
+            out.add("查证据或核实“原文未报告”：%s" % cmdline('find "关键词|keyword"'))
     if early_note:
         out.add(early_note)
-    add_clock(out, state)
+    if guided:
+        out.add(u"TIME 已用约 %d 秒（从首次 prepare 起算；整轮预算 %d 秒）" % (
+            int(time.time() - float(state.get("clock_start") or time.time())), TIME_BUDGET))
+        _guided_next(out, paths, case, index, guide)     # the next command is the last thing printed
+    else:
+        add_clock(out, state)
     out.flush()
     return 0
 
@@ -611,6 +675,582 @@ def cmd_find(args):
     return 0
 
 
+# ----------------------------------------------------------------------------- guided mode
+
+GUIDE_NAME = "guide.json"
+BASELINE_NAME = "baseline.json"
+CLOCK_MARGIN = 60       # the evaluator's clock starts before the first prepare (session start, skill load)
+STEP_RESERVE = 60       # seconds kept for finalize and the closing report
+STEP_DEFAULT = 45       # seconds one step is taken to cost before any was measured
+MUST_KINDS = ("fields", "card")     # units done first when time will not reach for all of them
+
+
+# how to repair a fault in the words of a unit (the hints of `check` speak of the JSON draft)
+GUIDED_HINTS = {
+    "card_field_empty": u"在这个字段的冒号后面写一两句并带出处；原文确实没有，就写：未报告（查过：词1、词2）",
+    "contract_field_empty": u"在“字段名：”后面写内容并带出处；原文确实没有，就写：未报告（查过：词1、词2）",
+    "key_note_unanchored": u"在这一条的句末加上出处 [@块号.句号]，块号用前面“原文”里出现过的",
+    "anchor_unknown_block": u"这个块号不存在。原文每块开头的方括号里是块号：[B037|p5] 的出处写作 [@B037.句号]",
+    "anchor_sentence_range": u"这一块没有这么多句。句号是原文里 {2}、{3} 这样的数字，第一句是 1；拿不准就只写 [@块号]",
+    "number_not_in_evidence": u"这个数不在你引的那句原文里：把出处换成含这个数的那一句，或照原文把数改对",
+    "number_not_in_source": u"原文里没有这个数：照原文写，不换算、不四舍五入；自己算的数去掉",
+    "summary_number_unsupported": u"“概括”里的数必须是本节原文里有的：照原文写，或把数去掉",
+}
+
+RULES = {
+    "zh": {
+        "source": u"--- 原文：[B037|p5] 是块号和页码；{2} 是这一块第 2 句的开头；带 table、caption、equation、figtext 的块不是正文 ---",
+        "how": u"--- 这一步怎么写（只做这一件事）---",
+        "abstract": u"--- 摘要（全文的概览，可以引用）---",
+        "section": [
+            u"1. “要点”每条一行，以“- ”开头：一句话只写一个事实（做了什么、在什么条件下、得到多少、说明什么），句末写出处 [@块号.句号]。",
+            u"2. 出处只用上面原文里的块号。{2} 表示第 2 句，第一句是 1；一块只有一句就写 [@块号]。数字和单位照原文写，不换算。",
+            u"3. 每节写 2 到 4 条要点。原句里的限定词（“约”“可能”“部分”“在…条件下”）要保留。",
+            u"4. “概括”写一句总括，不带出处；“承接”写这一节和前后章节的关系，一句；“作用”已填好，可以不改。",
+            u"5. 下面已填好程序按原句挑的要点：把每条改写成你自己的一句话（更短、更清楚），也可以换成更要紧的句子。",
+        ],
+        "several": u"   这一步有 %d 节：每个以“## ”开头的行下面，各写各的要点、概括、承接。",
+        "recap": u"--- 各节要点（只根据上面的摘要、这些要点和前面读过的原文来写）---",
+        "card": [
+            u"1. 八个字段逐个处理。原文里有：写一两句，句末带出处 [@块号.句号]。原文里没有：保留“未报告（查过：…）”，这就是正确答案，不要编。",
+            u"2. “主要发现”3 到 5 条，每条一行，以“- ”开头：写清对象、条件、指标和数值（数字单位照原文），保留原句的限定词。",
+            u"3. “关键条件”写让结论成立的方法条件和参数；“成立前提”写结论在什么范围或假设下才成立。",
+            u"4. “局限”每条开头标【作者自述】（原文明说的）或【读者推断】（你从原文看出的，也要带出处）。",
+            u"5. 出处用上面摘要里的块号或各节要点后面的 [@…]。下面已填好程序按原句挑的内容：逐个字段核对，改写成你自己的话。",
+        ],
+        "terms": [
+            u"1. 每行一条，以“- ”开头，竖线分四栏：- 术语 | 别名 | 类型 | 一句说明 [@块号.句号]。没有别名，那一栏空着。",
+            u"2. 类型只用这七个词之一：concept、method、variable、dataset、metric、finding、condition。",
+            u"3. 写 5 到 8 条全文最要紧的概念、方法、变量、指标。缩写和全称算同一条：一个写在术语栏，另一个写在别名栏。",
+            u"4. “一句说明”用你自己的话写它在本文里指什么或怎么用，出处用前面各步原文里见过的块号。下面是程序从关键词和缩写里挑的：核对、改写、增删。",
+        ],
+        "terms_example": u"   格式示意（块号换成真实的）：- 费托合成 | FTS, Fischer-Tropsch synthesis | method | 把合成气转化为液体烃 [@块号.句号]",
+        "fields_head": u"--- 这几个合同字段要你写 ---",
+        "fields": [
+            u"1. 每个字段一行：字段名：内容。事实句的句末带出处 [@块号.句号]，用上面摘要里的块号或各节要点后面的出处。",
+            u"2. 说明里有字数上限的照办（出处不算字数）。数字和单位照原文写。",
+            u"3. 字段要的东西原文里没有：写 字段名：未报告（查过：词1、词2），词用原文的语言。这是正确答案，不要编。拿不准先查：%s",
+        ],
+        "review": u"   本文看起来是综述（你读下来不是，就忽略这一行）：“数据与材料”写综述了哪些体系、文献和年代；“方法”写综述怎么分类组织；"
+                  u"“主要发现”写各方向的共识、分歧和代表性数值；综述不做实验，不要把“没有做实验”写成局限。",
+        "equation": u"   原文里有 equation 块：公式的文字层常丢失分式、根号、上下标。笔记里写公式算什么、它的编号和位置，以解释它的正文句为出处，不要照 equation 块重写公式。",
+        "table": u"   table 块里 {2} 是第 2 行，| 分隔单元格；引用表格的某一行写 [@块号.行号]。",
+        "raised": u"   原文里的 ^ 表示后面的字符在原文里是上标：10^5 是 10 的 5 次方，词尾的 ^12 多是引文号。",
+        "run": u"--- 现在运行下面这一条命令：两行 %s 之间是这一步的内容，改成你写的；思考从简，直接运行 ---",
+        "file": u"--- 现在做两件事：1）用 write 工具把下面两条横线之间的内容（改成你写的）写进文件 %s ；2）运行 %s ---",
+        "english": None,
+    },
+    "en": {
+        "source": u"--- Source: [B037|p5] is the block id and page; {2} opens sentence 2 of that block; blocks marked table, caption, equation or figtext are not running text ---",
+        "how": u"--- How to write this step (do only this) ---",
+        "abstract": u"--- Abstract (the whole paper in brief; it may be cited) ---",
+        "section": [
+            u"1. One point per line under 'points:', starting with '- ': one sentence, one fact (what was done, under which condition, how much, what it shows), ending with its anchor [@block.sentence].",
+            u"2. Use only block ids from the source above. {2} means sentence 2, the first sentence is 1; a block with one sentence is cited as [@B037]. Copy numbers and units as printed.",
+            u"3. Write 2 to 4 points per section. Keep the qualifiers of the source sentence (about, may, some, under ...).",
+            u"4. 'summary': one sentence, no anchor. 'link': how this section relates to its neighbours, one sentence. 'role' is filled in and may stay.",
+            u"5. The points below are sentences the program picked: rewrite each in your own words (shorter, clearer), or replace it with a more important one.",
+        ],
+        "several": u"   This step has %d sections: write points, summary and link under each line that starts with '## '.",
+        "recap": u"--- Points noted so far (write only from these and from the source you have read) ---",
+        "card": [
+            u"1. Take the eight fields one by one. In the paper: one or two sentences ending with an anchor [@block.sentence]. Not in the paper: keep 'not reported (searched: ...)'. That is the correct answer; do not invent.",
+            u"2. 'main findings': 3 to 5 lines starting with '- ', each with object, condition, measure and value (numbers and units as printed), qualifiers kept.",
+            u"3. 'key conditions': the method conditions and parameters the conclusions depend on. 'preconditions': the range or assumptions within which the conclusions hold.",
+            u"4. Each limitation starts with [stated by the authors] or [reader's inference] (an inference needs an anchor too).",
+            u"5. Take anchors from the points above. The content below is the program's pick of sentences: check each field and rewrite it in your own words.",
+        ],
+        "terms": [
+            u"1. One line each, starting with '- ', four columns: - term | aliases | type | one sentence [@block.sentence]. Leave aliases empty when there are none.",
+            u"2. type is one of: concept, method, variable, dataset, metric, finding, condition.",
+            u"3. Write the 5 to 8 most important concepts, methods, variables and metrics. An abbreviation and its full form are one line: one as the term, the other as an alias.",
+            u"4. The sentence says in your own words what the term means or does in this paper. The lines below come from keywords and abbreviations: check, rewrite, add, remove.",
+        ],
+        "terms_example": u"   Format (use a real block id): - Fischer-Tropsch synthesis | FTS | method | turns syngas into liquid hydrocarbons [@block.sentence]",
+        "fields_head": u"--- Contract fields for you to write ---",
+        "fields": [
+            u"1. One line per field: name: content. Factual sentences end with an anchor [@block.sentence] taken from the points above.",
+            u"2. Keep to a stated length limit (anchors do not count). Copy numbers and units as printed.",
+            u"3. When the paper does not hold what a field asks for, write name: not reported (searched: word1, word2), in the paper's language. That is the correct answer; do not invent. To check first: %s",
+        ],
+        "review": u"   This paper looks like a review (ignore this line if it is not): 'data and materials' is what systems, papers and years it covers; 'methods' is how it is organised; "
+                  u"'main findings' are the agreements, disagreements and representative numbers; a review runs no experiments, so that is not a limitation.",
+        "equation": u"   The source holds equation blocks: the text layer of a formula often loses fractions, roots and indices. Note what the formula computes, its number and place, with the sentence that explains it as the anchor; do not rewrite the formula from the equation block.",
+        "table": u"   In a table block {2} is row 2 and | separates the cells; cite one row as [@block.row].",
+        "raised": u"   A ^ in the source means the next characters are raised in the paper: 10^5 is ten to the fifth, a ^12 at the end of a word is mostly a citation number.",
+        "run": u"--- Now run this one command: the lines between the two %s are this step's content, replace them with yours; think briefly, then run it ---",
+        "file": u"--- Now do two things: 1) with the write tool, put the lines between the two rules below (replaced with yours) into the file %s ; 2) run %s ---",
+        "english": u"The task asks for notes in English: write every note line in English.",
+    },
+}
+
+
+def _copy(obj):
+    return json.loads(json.dumps(obj, ensure_ascii=False), object_pairs_hook=OrderedDict)
+
+
+def is_blank_value(value):
+    from an_common import is_blank
+    return is_blank(value)
+
+
+def _unit_file(paths, unit):
+    return os.path.join(paths.an_dir, "units", unit["id"] + ".txt")
+
+
+def _save_guide(paths, guide, baseline):
+    """Write the plan and the draft as it stands (the program's choice with the accepted units). Returns the draft."""
+    write_json(paths.an(GUIDE_NAME), guide)
+    draft = an_guide.compose(baseline, guide["units"], guide["accepted"], guide["source"])
+    if guide.get("refuse"):
+        draft["refuse"] = guide["refuse"]
+    write_json(paths.an(AUTO_NAME), draft)
+    return draft
+
+
+def _stdin_text(wait=1.5):
+    """The text handed in on standard input (a here-document), or an empty string when there is none.
+
+    A harness may leave standard input open and silent, and a read that waits for its end would then hang
+    the command. The read therefore runs on the raw descriptor in a thread and is given up after a short
+    wait. (DeepSeek Harness runs commands with standard input closed, so there the answer is immediate.)
+    """
+    try:
+        if sys.stdin is None or os.isatty(0):
+            return u""
+    except (OSError, ValueError, AttributeError):
+        return u""
+    import threading
+    chunks = []
+    done = threading.Event()
+
+    def pump():
+        try:
+            while sum(len(chunk) for chunk in chunks) < 400000:
+                data = os.read(0, 65536)
+                if not data:
+                    break
+                chunks.append(data)
+        except OSError:
+            pass
+        done.set()
+
+    thread = threading.Thread(target=pump)
+    thread.daemon = True
+    thread.start()
+    done.wait(wait)
+    if not done.is_set() and chunks:
+        done.wait(4.0)      # text is arriving: let it end
+    raw = b"".join(chunks)
+    for encoding in ("utf-8", "gb18030"):
+        try:
+            return raw.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("utf-8", "replace")
+
+
+def _hand_in_route():
+    """'stdin' where a here-document works (a POSIX shell), else 'file'. ANCHORNOTE_HANDIN overrides."""
+    forced = (os.environ.get("ANCHORNOTE_HANDIN") or "").strip().lower()
+    if forced in ("stdin", "file"):
+        return forced
+    return "stdin" if (os.name != "nt" or os.environ.get("MSYSTEM") or os.environ.get("SHELL")) else "file"
+
+
+def _hand_in_lines(paths, unit, template, lang):
+    """The closing lines of a step: the one command (or the two actions) that hand the unit in."""
+    words = RULES[lang]
+    if _hand_in_route() == "stdin":
+        return ([words["run"] % an_guide.END_MARK, u"%s <<'%s'" % (cmdline("step"), an_guide.END_MARK)]
+                + list(template) + [an_guide.END_MARK])
+    return [words["file"] % (_unit_file(paths, unit), cmdline("step")), u"-----"] + list(template) + [u"-----"]
+
+
+def _unit_rules(unit, case, index, draft, lang):
+    """The few rules of one unit, printed with it: a rule is read where it applies."""
+    words = RULES[lang]
+    lines = [words["how"]]
+    if unit["kind"] == "section":
+        lines += words["section"]
+        if len(unit["secs"]) > 1:
+            lines.insert(4, words["several"] % len(unit["secs"]))
+    elif unit["kind"] == "card":
+        lines += words["card"]
+        if (index.get("paper_kind") or {}).get("kind") == "review":
+            lines.append(words["review"])
+    elif unit["kind"] == "terms":
+        lines += words["terms"]
+        if not draft["notes"]["knowledge_points"]:
+            lines.append(words["terms_example"])
+    else:
+        lines += words["fields"][:2] + [words["fields"][2] % cmdline(u'find "词1|词2"' if lang == "zh" else 'find "word1|word2"')]
+    if words["english"]:
+        lines.append(words["english"])
+    return lines
+
+
+def _guided_next(out, paths, case, index, guide):
+    lang = an_guide.notes_language(case, index)
+    units = guide["units"]
+    marks = {"model": u" 已写", "model-repaired": u" 已写（去掉了有问题的部分）", "program": u" 保留程序的选择",
+             "confirmed": u" 交回的是程序的原句"}
+    out.add("")
+    out.add(u"===== PLAN：共 %d 步，每步运行一条命令 =====" % len(units))
+    for number, unit in enumerate(units, 1):
+        out.add(u" %2d. %-6s %s%s" % (number, unit["id"], an_guide.unit_title(unit, index, lang),
+                                      marks.get(guide["source"].get(unit["id"]), u"")))
+    out.add(u"程序已按原句选好一份完整的笔记兜底，并已写出结果文件：哪一步你没写，那一步就保留程序选的原句，结果里如实标明。")
+    out.add("")
+    out.add("===== NEXT =====")
+    if not index["blocks"]:
+        out.add(u"论文没有可读文本。不要编造内容：各字段已由程序声明缺失。现在运行 %s ，然后如实汇报。" % cmdline("finalize"))
+        return
+    pending = [d for d in index["documents"] if (d["diag"].get("pages_pending") or [])]
+    if pending:
+        out.add(u"0. 还有页没读完（见上面的 warning）：先再运行一次 %s ，它从断点继续；提示消失后再往下做。" % cmdline("prepare"))
+    if not any(s["kind"] == "body" for s in index["sections"]):
+        out.add(u"   目录里没有 [body] 章节（没识别出标题）：程序已按出现顺序分步，并已替你声明 sections 为 cannot_determine（章节无法对齐），照常一步一步做。")
+    if index["stats"]["est_tokens"] > 60000:
+        out.add(u"   长文：每一步只显示那一部分开头的原文。要看更多：%s 通读要点，或 show --section S# 精读一节。" % cmdline("show --skim"))
+    out.add(u"现在运行：%s" % cmdline("step"))
+    out.add(u"它给出第 1 步的原文、写法和要运行的命令。之后每条命令输出的最后几行都是下一步要运行的命令：照做，直到出现 ALL UNITS DONE，再运行 finalize。")
+    out.add(u"一次只做一步；不要自己读 PDF，不要自己写 result.json 或 draft.json。")
+
+
+def _issue_place(path):
+    """Where an issue of the check stands, in the words of a unit."""
+    found = re.match(r"notes\.sections\[\d+\]\.points\[(\d+)\]", path)
+    if found:
+        return u"第 %d 条要点" % (int(found.group(1)) + 1)
+    found = re.match(r"notes\.sections\[\d+\]\.(\w+)", path)
+    if found:
+        return {"summary": u"概括", "role": u"作用", "link": u"承接"}.get(found.group(1), found.group(1))
+    found = re.match(r"notes\.card\.(\w+)(?:\[(\d+)\])?", path)
+    if found:
+        label = an_guide.CARD_KEYS.get(found.group(1), (found.group(1),))[0]
+        return label + ((u"第 %d 条" % (int(found.group(2)) + 1)) if found.group(2) else u"")
+    found = re.match(r"notes\.knowledge_points\[(\d+)\]", path)
+    if found:
+        return u"第 %d 条知识点" % (int(found.group(1)) + 1)
+    found = re.match(r"contract\.([^.\[]+)", path)
+    if found:
+        return u"字段 %s" % found.group(1)
+    found = re.match(r"missing\[(?:card\.)?([^\]]+)\]", path)
+    if found:
+        return an_guide.CARD_KEYS.get(found.group(1), (u"字段 %s" % found.group(1),))[0]
+    return path
+
+
+def _print_unit(out, paths, case, index, guide, baseline, unit, shown, shown_data, brief=False):
+    """Everything the model needs for one unit, the action last: its source, the rules, the command to run.
+
+    The whole output of a step stays under an_guide.STEP_CHARS: the harness prunes larger tool results
+    when it compacts the conversation, and a weak model uses the end of what it is shown best.
+    """
+    lang = an_guide.notes_language(case, index)
+    words = RULES[lang]
+    ids = [u["id"] for u in guide["units"]]
+    draft = an_guide.compose(baseline, guide["units"], guide["accepted"], guide["source"])
+    template = an_guide.unit_template(unit, draft, case, lang, index)
+    rules = _unit_rules(unit, case, index, draft, lang)
+    closing = _hand_in_lines(paths, unit, template, lang)
+    head = u"===== 第 %d/%d 步（%s）：%s =====" % (ids.index(unit["id"]) + 1, len(ids), unit["id"],
+                                             an_guide.unit_title(unit, index, lang))
+    fixed = sum(len(line) + 1 for line in [head] + rules + closing)
+    out.add(head)
+    if brief:
+        pass
+    elif unit["kind"] == "section":
+        room = max(2000, min(an_guide.UNIT_CHARS, an_guide.STEP_CHARS - fixed - 300))
+        noted = [sec for other in guide["units"] if other["kind"] == "section" for sec in other["secs"]]
+        out.add(words["source"])
+        first = []
+        if ids.index(unit["id"]) == 0:
+            # the first step opens with the abstract: the whole in a few sentences, before its first part
+            summary, first = an_guide.abstract_lines(index, min(1400, room // 3))
+            if summary:
+                out.add(words["abstract"])
+                for line in summary:
+                    out.add(line)
+                room -= sum(len(line) for line in summary)
+        lines, seen, left = an_guide.unit_source(unit, index, room, an_guide.cited_sentences(template), noted)
+        seen = list(first) + list(seen)
+        over = out.size + sum(len(line) + 1 for line in lines) + fixed - len(head) - an_guide.STEP_CHARS
+        while over > 0 and len(lines) > 2:
+            over -= len(lines.pop()) + 1        # the size of a step is a hard limit: the last source lines go
+        for line in lines:
+            out.add(line)
+        if left:
+            out.add(u"（这一步还有 %d 块原文没显示；要看：%s）" % (len(left), cmdline("show --from %s" % left[0])))
+        shown.update(seen)
+        save_shown(paths, shown, shown_data)
+        # what the source of this step holds decides which of the reading rules are printed with it
+        types = dict((block["id"], block["type"]) for block in index["blocks"])
+        if any(types.get(block) == "equation" for block in seen):
+            rules.append(words["equation"])
+        if any(types.get(block) == "table" for block in seen):
+            rules.append(words["table"])
+        if any("^" in line for line in lines):
+            rules.append(words["raised"])
+    elif unit["kind"] in ("card", "fields"):
+        if unit["kind"] == "fields":
+            specs = dict((spec["name"], spec) for spec in case["contract"]["fields"])
+            out.add(words["fields_head"])
+            before = out.size
+            for name in unit["names"]:
+                out.add(u"  %s — %s" % (name, clip((specs.get(name) or {}).get("description") or u"（合同没有说明）", 260)))
+                if name not in specs or not is_blank_value(draft["contract"].get(name)):
+                    continue        # (the program has filled it: the content stands in the command below)
+                terms, found = an_guide.field_candidates(specs[name], index, 2 if len(unit["names"]) > 3 else 3)
+                if found:
+                    out.add(u"      可能相关的原句（核对后再用，出处就是开头的块号.句号）：" if lang == "zh"
+                            else u"      Sentences that may hold it (check before use; the reference is the block.sentence in front):")
+                    for ref, text in found:
+                        out.add(u"      %s %s" % (ref, text))
+                elif terms and an_guide.field_is_fact(specs[name]):
+                    out.add((u"      程序按“%s”查过，没有找到相关的句子" if lang == "zh" else u"      The program searched for '%s' and found no sentence")
+                            % (u"、" if lang == "zh" else u", ").join(terms[:5]))
+            fixed += out.size - before
+        summary, first = an_guide.abstract_lines(index, 1200)
+        if summary:
+            out.add(words["abstract"])
+            for line in summary:
+                out.add(line)
+            fixed += sum(len(line) + 1 for line in summary) + len(words["abstract"])
+            shown.update(first)
+            save_shown(paths, shown, shown_data)
+        out.add(words["recap"])
+        out.add(an_guide.recap(draft, max(1200, min(3200, an_guide.STEP_CHARS - fixed - 300))))
+    for line in rules:
+        out.add(line)
+    for line in closing:
+        out.add(line)
+
+
+def _guided_report(result, draft):
+    """Who wrote which unit, in the skill report of the result."""
+    guided = draft.get("_guided") if isinstance(draft.get("_guided"), dict) else None
+    if guided is not None and isinstance(result.get("skill_report"), dict):
+        result["skill_report"]["guided"] = OrderedDict([
+            ("units", guided.get("units")), ("written_by_model", guided.get("by_model")),
+            ("program_choice", guided.get("by_program")), ("repaired", guided.get("repaired")),
+            ("handed_back_unchanged", guided.get("confirmed") or [])])
+    return guided
+
+
+def _deliver(paths, case, index, state, draft, shown, report=None):
+    """result.json and the note files from the draft as it stands. Returns (result, status, report).
+
+    Called after every unit that is settled: a run that ends before `finalize` (a lost tool call, the
+    request limit, the clock) then still delivers what was written up to that point.
+    """
+    draft = normalize_draft(_copy(draft), contract_names(case))
+    if report is None:
+        report = verify(draft, index, case, shown)
+    result, status = build_result(paths, case, index, draft, report, state)
+    _guided_report(result, draft)
+    write_outputs(paths, case, index, result, status, report)
+    return result, status, report
+
+
+def _step_pace(guide):
+    """Seconds one handed-in unit has cost so far (the slowest), or the default before any was measured."""
+    clock = guide.get("clock") or {}
+    opened, settled = clock.get("opened") or {}, clock.get("settled") or {}
+    costs = [float(settled[uid]) - float(opened[uid]) for uid in settled
+             if uid in opened and str(guide["source"].get(uid, "")) != "program"]
+    costs = [cost for cost in costs if cost > 0]
+    return max(5.0, max(costs)) if costs else float(STEP_DEFAULT)
+
+
+def cmd_step(args):
+    """Guided mode: take in the unit the model has just written, save the result, then show the next unit."""
+    started = time.time()
+    paths = resolve_paths(args)
+    set_hint_paths(paths)
+    state, case, index = load_workspace(paths)
+    if state is None:
+        return 2
+    out = Printer()
+    guide = load_json_file(paths.an(GUIDE_NAME), None)
+    baseline = load_json_file(paths.an(BASELINE_NAME), None)
+    if not isinstance(guide, dict) or not isinstance(baseline, dict):
+        out.add("STEP: no plan found. Run first: %s" % cmdline("prepare"))
+        out.flush()
+        return 1
+    units = guide["units"]
+    by_id = OrderedDict((unit["id"], unit) for unit in units)
+    shown, shown_data = load_shown(paths)
+    if getattr(args, "status", False):
+        _guided_next(out, paths, case, index, guide)
+        out.flush()
+        return 0
+    guide.setdefault("clock", OrderedDict())
+    guide["clock"].setdefault("opened", OrderedDict())
+    guide["clock"].setdefault("settled", OrderedDict())
+    lang = an_guide.notes_language(case, index)
+    handed = _stdin_text()
+    if not handed.strip() and getattr(args, "text", None):
+        handed = u"\n".join(args.text).replace(u"\\n", u"\n")      # the unit given as an argument
+    open_id = guide.get("open")
+    waiting = False
+    report = None
+    if open_id in by_id:
+        unit = by_id[open_id]
+        target = _unit_file(paths, unit)
+        if handed.strip():
+            write_text(target, handed.replace("\r\n", "\n"))     # the record of what was handed in
+        text = u""
+        if os.path.isfile(target):
+            # (a unit that was sent back and is not handed in again is judged as it was: the answer stands)
+            with open(target, "r", encoding="utf-8", errors="replace") as handle:
+                text = handle.read()
+        if getattr(args, "skip", False):
+            guide["source"][open_id] = "program"
+            out.add(u"UNIT %s：按你的要求，这一步保留程序的选择。" % open_id)
+        elif not text.strip():
+            misses = int(guide["misses"].get(open_id, 0)) + 1
+            guide["misses"][open_id] = misses
+            if misses >= 2:
+                guide["source"][open_id] = "program"
+                out.add(u"UNIT %s：两次都没有收到这一步的内容，这一步保留程序的选择，往下走。" % open_id)
+            else:
+                out.add(u"UNIT %s：没有收到这一步的内容。内容要和命令一起交，照下面的样子再运行一次：" % open_id)
+                waiting = True
+        else:
+            content, remarks = an_guide.parse_unit(text, unit, case)
+            accepted = _copy(guide["accepted"])
+            accepted[open_id] = content
+            source = dict(guide["source"])
+            source[open_id] = "model"
+            draft = normalize_draft(_copy(an_guide.compose(baseline, units, accepted, source)), contract_names(case))
+            report = verify(draft, index, case, shown)
+            issues = an_guide.unit_issues(unit, draft, report, content)
+            tries = int(guide["tries"].get(open_id, 0)) + 1
+            guide["tries"][open_id] = tries
+            if tries >= 2:
+                issues = [issue for issue in issues if not issue.get("soft")]    # asked once: the answer stands
+            if issues and tries < 2:
+                hard = [issue for issue in issues if not issue.get("soft")]
+                soft = [issue for issue in issues if issue.get("soft")]
+                out.add(u"UNIT %s：还没有收下，%s（只这一次机会）。只动下面点到的地方，别的照旧：" % (open_id, u"，".join(
+                    part for part in ((u"有 %d 处要改" % len(hard)) if hard else u"", (u"有 %d 处要核对" % len(soft)) if soft else u"") if part)))
+                for issue in issues[:6]:
+                    if issue.get("soft"):
+                        out.add(u"  - %s：%s" % (_issue_place(issue["path"]), issue["message"]))
+                        for hit in an_guide.term_hits(issue.get("terms") or [], index):
+                            out.add(u"      %s" % hit)
+                        out.add(u"    → 看上面这几处：讲的正是这个字段，就照它写出来并带出处；不相干，就保持“未报告（查过：…）”原样")
+                        continue
+                    hint = GUIDED_HINTS.get(issue["code"]) or issue.get("hint")
+                    out.add(u"  - %s：%s%s" % (_issue_place(issue["path"]), issue["message"], (u"  → " + hint) if hint else u""))
+                if len(issues) > 6:
+                    out.add(u"  …还有 %d 处同类问题" % (len(issues) - 6))
+                if remarks:
+                    out.add(u"  （有 %d 处没用上：%s）" % (len(remarks), u"；".join(remarks[:3])))
+                # the model's own unit comes back as a ready command, the faulty lines marked: it changes
+                # those lines and runs it; sent back unchanged, the valid part is kept
+                names = set(str(issue.get("field") or "").split(".")[-1] for issue in soft)
+                again = an_guide.unit_template(unit, an_guide.compose(baseline, units, accepted, source), case, lang, index,
+                                               an_guide.bad_items(unit, draft, issues), names)
+                how = []
+                if hard:
+                    how.append(u"标了“%s”的行改好%s" % (an_guide.FIX_MARK.strip(), u"（改不好就删掉那一行）" if unit["kind"] in ("section", "terms") else u""))
+                if soft:
+                    how.append(u"标了“%s”的行照上面说的改写，或保持原样" % an_guide.CHECK_MARK.strip())
+                if _hand_in_route() == "stdin":
+                    out.add(u"--- 现在运行下面这条命令：这是你刚才交的内容，%s；别的行照旧 ---" % u"；".join(how))
+                    out.add(u"%s <<'%s'" % (cmdline("step"), an_guide.END_MARK))
+                    for line in again:
+                        out.add(line)
+                    out.add(an_guide.END_MARK)
+                else:
+                    out.add(u"--- 这是你刚才交的内容：%s；别的行照旧。整份重新写进 %s ，再运行 %s ---" % (
+                        u"；".join(how), target, cmdline("step")))
+                    out.add(u"-----")
+                    for line in again:
+                        out.add(line)
+                    out.add(u"-----")
+                write_json(paths.an(GUIDE_NAME), guide)
+                out.flush()
+                record_run(paths, state, "step", started, "%s retry issues=%d" % (open_id, len(issues)))
+                return 0
+            if issues:
+                kept, dropped = an_guide.keep_valid(unit, content, an_guide.bad_items(unit, draft, issues))
+                report = None       # the draft differs from the one that was checked
+                if kept is None:
+                    guide["source"][open_id] = "program"
+                    out.add(u"UNIT %s：两次都没有通过检查，这一步保留程序的选择。" % open_id)
+                else:
+                    guide["accepted"][open_id] = kept
+                    guide["source"][open_id] = "model-repaired"
+                    out.add(u"UNIT %s：收下了没有问题的部分，去掉了 %d 处有问题的。" % (open_id, dropped))
+            elif an_guide.same_as_program(unit, content, baseline):
+                guide["accepted"][open_id] = content
+                guide["source"][open_id] = "confirmed"
+                out.add(u"UNIT %s：收到的和程序填的原句一样，这一步仍记为程序的选择。（下一步请把要点改写成你自己的话。）" % open_id)
+            else:
+                guide["accepted"][open_id] = content
+                guide["source"][open_id] = "model"
+                out.add(u"UNIT %s OK：已收下。" % open_id)
+            if remarks:
+                out.add(u"  （有 %d 处没用上：%s）" % (len(remarks), u"；".join(remarks[:3])))
+        if not waiting:
+            guide["open"] = None
+            guide["clock"]["settled"][open_id] = round(time.time(), 1)
+    elif handed.strip():
+        out.add(u"（这次命令带了内容，但还没有打开任何一步，内容没有用上。）")
+    draft = _save_guide(paths, guide, baseline)
+    settled = [unit for unit in units if unit["id"] in guide["source"]]
+    rest = [unit for unit in units if unit["id"] not in guide["source"]]
+    if open_id in by_id and not waiting:
+        # the result on disk follows every unit: what is written so far is delivered whatever happens next
+        try:
+            _, status, _ = _deliver(paths, case, index, state, draft, shown, report)
+            state["finalized"] = False
+            out.add(u"SAVED %s：已定 %d/%d 步（状态 %s）" % (paths.out("result.json"), len(settled), len(units), status["state"]))
+        except Exception as exc:        # a failed save must not stop the steps; finalize builds the result again
+            write_text(paths.an("crash.log"), traceback.format_exc())
+            out.add(u"（这一步的结果文件没有写成：%s；不影响往下做，finalize 时会重写）" % type(exc).__name__)
+    used = int(time.time() - float(state.get("clock_start") or time.time()))
+    left = TIME_BUDGET - CLOCK_MARGIN - STEP_RESERVE - used
+    pace = _step_pace(guide)
+    need = pace * 1.1
+    short = bool(rest) and left < need * len(rest)
+    if rest and not waiting:
+        out.add(u"TIME 已用约 %d 秒（整轮预算 %d 秒），还剩 %d 步%s%s" % (
+            used, TIME_BUDGET, len(rest), (u"，最慢的一步用了约 %d 秒" % int(pace)) if settled else u"",
+            u"；时间不够全做完：每步写短一些（要点 2 条即可）" if short and left >= need else u""))
+    if waiting:
+        _print_unit(out, paths, case, index, guide, baseline, by_id[open_id], shown, shown_data, brief=True)
+    elif (not rest or left < need) and state.get("finalized"):
+        out.add(u"已经定稿，结果文件在 %s 。把 finalize 输出的 REPORT 作为最后的回复，然后结束，不再运行命令。" % paths.out("result.json"))
+    elif not rest:
+        by_model = [uid for uid in guide["source"] if str(guide["source"][uid]).startswith("model")]
+        out.add(u"ALL UNITS DONE：共 %d 步，你写了 %d 步，%d 步是程序的选择。" % (
+            len(units), len(by_model), len(units) - len(by_model)))
+        out.add(u"现在运行：%s" % cmdline("finalize"))
+    elif left < need:
+        out.add(u"时间不够再做一步了：剩下 %d 步保留程序的选择。" % len(rest))
+        out.add(u"现在运行：%s" % cmdline("finalize"))
+    else:
+        nxt = rest[0]
+        if short:
+            # not all of the rest will fit: the contract fields and the card decide more than one more section
+            must = [unit for unit in rest if unit["kind"] in MUST_KINDS]
+            if must and nxt["kind"] not in MUST_KINDS:
+                nxt = must[0]
+                out.add(u"先做最要紧的一步（合同字段、卡片），做不到的步骤保留程序的选择。")
+        guide["open"] = nxt["id"]
+        guide["clock"]["opened"][nxt["id"]] = round(time.time(), 1)
+        write_json(paths.an(GUIDE_NAME), guide)
+        _print_unit(out, paths, case, index, guide, baseline, nxt, shown, shown_data)
+    out.flush()
+    record_run(paths, state, "step", started, "open=%s done=%d/%d" % (guide.get("open"), len(units) - len(rest), len(units)))
+    return 0
+
+
 # ----------------------------------------------------------------------------- check and finalize
 
 def _print_issues(out, title, issues, limit):
@@ -703,6 +1343,12 @@ def cmd_finalize(args):
     state, case, index = load_workspace(paths)
     if state is None:
         return 2
+    if getattr(args, "refuse", None):
+        guide = load_json_file(paths.an(GUIDE_NAME), None)
+        baseline = load_json_file(paths.an(BASELINE_NAME), None)
+        if isinstance(guide, dict) and isinstance(baseline, dict):
+            guide["refuse"] = OrderedDict([("reason", str(args.refuse))])
+            _save_guide(paths, guide, baseline)
     draft, files, problems = load_draft(paths.an_dir, contract_names(case))
     out = Printer()
     shown, _ = load_shown(paths)
@@ -716,31 +1362,76 @@ def cmd_finalize(args):
     else:
         report = verify(draft, index, case, shown)
         result, status = build_result(paths, case, index, draft, report, state, problems)
+    guided = _guided_report(result, draft) if draft is not None else None
+    state["finalized"] = True
     record_run(paths, state, "finalize", started, "status=%s" % status["state"])
     from an_result import usage_summary
-    result["skill_report"]["timing"] = usage_summary(state.get("runs") or [])
+    result["skill_report"]["timing"] = usage_summary(state.get("runs") or [], state)
+    detail = result.get("status_detail") if isinstance(result.get("status_detail"), dict) else status
+    if isinstance(detail.get("effort"), dict):
+        timing = result["skill_report"]["timing"]       # (the finalize run itself is now counted)
+        detail["effort"]["wall_seconds"] = timing.get("wall_seconds")
+        detail["effort"]["commands"] = sum(timing["commands"].values())
     artifacts, written = write_outputs(paths, case, index, result, status, report)
     write_json(paths.an("check_report.json"), public_report(report))
     out.add("FINALIZE: status=%s (%s)" % (status["state"], status["label"]))
     for reason in status["reasons"]:
         out.add("  - " + reason)
-    if not used_auto:
-        _report_summary(out, report)
-    out.add("files in %s:" % paths.out_dir)
-    for item in artifacts:
-        out.add("  %s%s — %s" % (item["file"], (" (%d bytes)" % item["bytes"]) if item.get("bytes") else "",
-                                item["purpose"]))
-    out.add("result.json keys: " + ", ".join(written.keys()))
-    if report["errors"] and not used_auto:
-        _print_issues(out, "STILL FAILING (listed in result.json under uncertainty)", report["errors"], 12)
-        out.add("可继续修改草稿后重新运行 check 和 finalize；结果文件会被覆盖。")
-    if status["human_takeover"]:
-        out.add("human takeover points: %d (see %s.human_takeover)" % (
-            len(status["human_takeover"]), "status_detail" if "status_detail" in written else "status"))
-    add_clock(out, state, "finalize")
-    out.add("向用户汇报：状态、结果文件路径、未通过项与声明缺失的字段。")
+    if guided is not None:
+        # a guided run ends here: the files in one line, then the report to hand over (printed last)
+        out.add("files in %s: %s" % (paths.out_dir, ", ".join(item["file"] for item in artifacts)))
+        if report["errors"]:
+            out.add(u"未通过校验 %d 项：已如实写进 result.json 的 uncertainty，状态因此不是 success。" % len(report["errors"]))
+    else:
+        if not used_auto:
+            _report_summary(out, report)
+        out.add("files in %s:" % paths.out_dir)
+        for item in artifacts:
+            out.add("  %s%s — %s" % (item["file"], (" (%d bytes)" % item["bytes"]) if item.get("bytes") else "",
+                                    item["purpose"]))
+        out.add("result.json keys: " + ", ".join(written.keys()))
+        if report["errors"] and not used_auto:
+            _print_issues(out, "STILL FAILING (listed in result.json under uncertainty)", report["errors"], 12)
+            out.add("可继续修改草稿后重新运行 check 和 finalize；结果文件会被覆盖。")
+        if status["human_takeover"]:
+            out.add("human takeover points: %d (see %s.human_takeover)" % (
+                len(status["human_takeover"]), "status_detail" if "status_detail" in written else "status"))
+    if guided is None:
+        add_clock(out, state, "finalize")
+        out.add("向用户汇报：状态、结果文件路径、未通过项与声明缺失的字段。")
+    else:
+        # the end of a guided run: the report is ready to be copied, and the last line says to stop
+        out.add("")
+        out.add(u"===== REPORT：把下面几行作为你最后的回复，然后结束，不要再运行命令 =====")
+        for line in _closing_report(paths, state, status, report, guided):
+            out.add(line)
     out.flush()
     return 0
+
+
+def _closing_report(paths, state, status, report, guided):
+    """The few lines a model hands to the user at the end: the state, where the result is, what is open."""
+    from an_result import digest_line
+    cov = report["coverage"]
+    lines = [u"状态：%s（%s）" % (status["state"], status["label"]),
+             u"结果文件：%s（同一目录下还有 notes.md 等可编辑的笔记文件）" % paths.out("result.json")]
+    if status["state"] != "success":
+        for reason in status["reasons"][:3]:
+            lines.append(u"原因：%s" % clip(reason, 160))
+    unfilled = cov["unfilled"] + cov["placeholder"]
+    lines.append(u"合同字段：必填 %d 个，已填 %d 个（其中声明原文缺失 %d 个）%s" % (
+        cov["required"], cov["filled"], cov["declared_missing"],
+        (u"；未填：%s" % u"、".join(unfilled)) if unfilled else u""))
+    lines.append(u"核验摘要：%s" % digest_line(status))
+    kept = guided.get("by_program") or []
+    lines.append(u"步骤：共 %d 步，模型写了 %d 步%s" % (
+        len(guided.get("units") or []), len(guided.get("by_model") or []),
+        (u"；保留程序按原句选择的步骤：%s" % u"、".join(kept)) if kept else u""))
+    for point in (status.get("human_takeover") or [])[:3]:
+        lines.append(u"需人工确认：%s" % clip(point if isinstance(point, str) else json.dumps(point, ensure_ascii=False), 160))
+    used = int(time.time() - float(state.get("clock_start") or time.time()))
+    lines.append(u"用时约 %d 秒。到此结束。" % used)
+    return lines
 
 
 # ----------------------------------------------------------------------------- doctor and selftest
@@ -796,8 +1487,10 @@ def cmd_selftest(args):
         else:
             if code != 0:
                 problems.append("check reported errors on the example draft")
-            if result.get("status", {}).get("state") != "success":
-                problems.append("status is %r, expected success" % result.get("status", {}).get("state"))
+            state = result.get("status")
+            state = state.get("state") if isinstance(state, dict) else state    # a word, or the object a contract asks for
+            if state != "success":
+                problems.append("status is %r, expected success" % state)
             if not result.get("evidence"):
                 problems.append("no evidence entries")
             for row in result.get("evidence") or []:
@@ -834,7 +1527,15 @@ def build_parser():
     p.add_argument("--no-ocr", action="store_true", help="do not run OCR on pages without text")
     p.add_argument("--resume", action="store_true", help="continue OCR that an earlier prepare did not finish")
     p.add_argument("--time-budget", type=float, default=50.0, help="seconds this command may use (default 50)")
+    p.add_argument("--manual", action="store_true", help="print the guidance for a hand-written draft.json instead of the guided steps")
     p.set_defaults(func=cmd_prepare)
+
+    p = sub.add_parser("step", help="guided mode: take in the unit just written and show the next one")
+    common(p)
+    p.add_argument("--skip", action="store_true", help="keep the program's choice for the open unit")
+    p.add_argument("--status", action="store_true", help="print the plan and what is done")
+    p.add_argument("text", nargs="*", help="the unit, when it is not handed in on standard input (a here-document)")
+    p.set_defaults(func=cmd_step)
 
     p = sub.add_parser("show", help="print the next chunk of the paper with block ids")
     common(p)
@@ -862,6 +1563,8 @@ def build_parser():
 
     p = sub.add_parser("finalize", help="write result.json and the note files")
     common(p)
+    p.add_argument("--refuse", metavar="REASON", help="guided mode: refuse the task (it asks for invented data, "
+                   "or the material is no paper); the status becomes refused")
     p.set_defaults(func=cmd_finalize)
 
     p = sub.add_parser("doctor", help="list the extractors and folders available here")

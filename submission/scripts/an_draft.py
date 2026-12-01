@@ -20,6 +20,7 @@ from an_index import note_sections, section_map
 
 TEMPLATE_NAME = "draft.template.json"
 DRAFT_NAME = "draft.json"
+AUTO_NAME = "draft.auto.json"       # the program's own draft with the units accepted in guided mode
 
 _REF = r"@?\s*B\d{1,5}(?:\.\d{1,3}(?:\s*[-–~]\s*\d{1,3})?)?"
 TAG_GROUP = re.compile(r"[\[【]\s*(" + _REF + r"(?:\s*[,;，；、]\s*" + _REF + r")*)\s*[\]】]", re.I)
@@ -438,10 +439,14 @@ def load_draft(an_dir, contract_names=None):
     draft instead of inside "contract" is moved there.
     """
     files = sorted(glob.glob(os.path.join(an_dir, "draft*.json")))
-    files = [f for f in files if os.path.basename(f) != TEMPLATE_NAME]
+    files = [f for f in files if os.path.basename(f) not in (TEMPLATE_NAME, AUTO_NAME)]
     problems = []
     merged = None
     used = []
+    auto, _, auto_error = read_json(os.path.join(an_dir, AUTO_NAME)) if os.path.isfile(os.path.join(an_dir, AUTO_NAME)) \
+        else (None, None, None)
+    if auto_error or not isinstance(auto, dict):
+        auto = None
     for path in files:
         obj, repairs, err = read_json(path)
         name = os.path.basename(path)
@@ -457,12 +462,87 @@ def load_draft(an_dir, contract_names=None):
         merged = obj if merged is None else _merge(merged, obj)
     if merged is not None:
         merged = normalize_draft(merged, contract_names)
+    if auto is not None:
+        # A draft written by hand stands alone, as it always did, unless units were also written through
+        # `step`: then both count, and what is written by hand goes over the program's choice.
+        stepped = bool((auto.get("_guided") or {}).get("by_model")) if isinstance(auto.get("_guided"), dict) else False
+        broken = any(problem.get("error") for problem in problems)
+        if (merged is None and not broken) or (merged is not None and stepped):
+            # (a hand-written draft that cannot be read is an error to repair, not a reason to fall back)
+            auto = normalize_draft(auto, contract_names)
+            merged = auto if merged is None else over_program_choice(auto, merged, used)
+            used = [AUTO_NAME] + used
     return merged, used, problems
+
+
+def over_program_choice(auto, hand, files=()):
+    """The program's own draft with everything a hand-written draft holds put in its place.
+
+    A section, a card field, the knowledge points or a contract field written by hand replaces the
+    program's choice; it is not added to it. What the hand-written draft leaves out keeps the
+    program's choice, and `_guided` says which units those are.
+    """
+    out = auto
+    for name, value in (hand.get("contract") or {}).items():
+        if not is_blank(value):
+            out["contract"][name] = value
+    notes = hand.get("notes") or {}
+    card = out["notes"].setdefault("card", OrderedDict())
+    card_written = 0
+    for name, value in (notes.get("card") or {}).items():
+        if not is_blank(value):
+            card[name] = value
+            card_written += 1
+    by_sec = OrderedDict((item.get("sec"), item) for item in out["notes"].get("sections") or [])
+    written = set()
+    for item in notes.get("sections") or []:
+        sec = item.get("sec")
+        if item.get("points"):
+            by_sec[sec] = item
+            written.add(sec)
+        elif sec in by_sec:
+            by_sec[sec] = _merge(by_sec[sec], item)
+        else:
+            by_sec[sec] = item
+    sections = list(by_sec.values())
+    if all(re.match(r"^S\d+$", str(item.get("sec") or "")) for item in sections):
+        sections.sort(key=lambda item: (item.get("doc") or 0, int(item["sec"][1:])))
+    out["notes"]["sections"] = sections
+    if notes.get("knowledge_points"):
+        out["notes"]["knowledge_points"] = notes["knowledge_points"]
+
+    def settled(entry):
+        field = str(entry.get("field") or "")
+        if field.startswith("card."):
+            return not is_blank(card.get(field[5:]))
+        return field in out["contract"] and not is_blank(out["contract"][field])
+
+    out["missing"] = [m for m in out.get("missing") or [] if not settled(m)] + list(hand.get("missing") or [])
+    for key in ("refuse", "_how_to"):
+        if hand.get(key):
+            out[key] = hand[key]
+    guided = out.get("_guided")
+    if isinstance(guided, dict):
+        by_model = set(guided.get("by_model") or [])
+        for unit in guided.get("plan") or []:
+            if unit["kind"] == "section" and all(sec in written for sec in unit["secs"]):
+                by_model.add(unit["id"])
+            elif unit["kind"] == "card" and card_written >= 4:
+                by_model.add(unit["id"])
+            elif unit["kind"] == "terms" and notes.get("knowledge_points"):
+                by_model.add(unit["id"])
+            elif unit["kind"] == "fields" and any(not is_blank((hand.get("contract") or {}).get(name))
+                                                   for name in unit.get("names") or []):
+                by_model.add(unit["id"])
+        guided["by_model"] = [u for u in guided.get("units") or [] if u in by_model]
+        guided["by_program"] = [u for u in guided.get("units") or [] if u not in by_model]
+        guided["hand_files"] = list(files)
+    return out
 
 
 def normalize_draft(draft, contract_names=None):
     """Bring a draft into the expected shape without changing its content."""
-    known = ("contract", "notes", "missing", "refuse", "_how_to")
+    known = ("contract", "notes", "missing", "refuse", "_how_to", "_guided")
     names = set(str(n).lower() for n in (contract_names or []))
     extras = [k for k in list(draft.keys()) if k not in known]
     contract = draft.get("contract")

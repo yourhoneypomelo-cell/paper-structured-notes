@@ -114,14 +114,15 @@
 
 ## 结果 `result.json`
 
-键的顺序：`case_id`，合同字段，然后是下表各项。合同里已有同名字段时不重复。
+键的顺序：`case_id`、`status`、`status_detail`，合同字段按合同的顺序（装证据表的那个排在合同字段的最后），然后是下表其余各项。
+合同里已有同名字段时不重复。这样排是因为证据表占文件的六成左右：排在它后面的状态和不确定项，读文件开头的人和程序都看不到。
 
 | 键 | 类型 | 含义 | 判定 |
 | --- | --- | --- | --- |
 | `case_id` | 与输入一致 | 输入标识，取自 case.json | 机器 |
 | 合同字段 | 按合同 | 模型写的内容（锚点已换成引用），或指令放入的程序数据，或缺失说明 | 见上 |
 | `status` | 字符串 | 状态词：`success`、`partial`、`cannot_determine`、`refused`、`failed`。合同把 `status` 定为对象时，这里是下面的状态对象 | 机器 |
-| `status_detail` | 对象 | 完整的状态对象，见下，紧跟在合同字段之后；`status` 本身已是对象时不出现 | 机器 |
+| `status_detail` | 对象 | 完整的状态对象，见下，紧跟在 `status` 之后；`status` 本身已是对象时不出现 | 机器 |
 | `uncertainty` | 数组 | 不确定项，见下 | 机器汇总 |
 | `sources` | 数组 | 材料清单：文件、角色、类型、sha256、字节数、页数、提取器、语言、标题、块数、解析状态 | 机器 |
 | `source_documents` | 数组 | 同一份材料清单；仅当合同字段 `sources` 装的是证据表时出现 | 机器 |
@@ -130,7 +131,7 @@
 | `notes` | 对象 | 笔记包；仅当合同字段没有用指令引用它时出现 | 见上 |
 | `evidence` | 数组 | 证据表，字段见 `anchor-format.md`；PDF 的条目带 `bbox`（块在页面上的矩形，`[页码, x0, y0, x1, y1]`，原点左上）。全文只写一份：合同有字段装了它（`evidence`，或要“原文位置”的 `sources`）时就在那个字段里，这里不再重复；`skill_report.evidence_field` 写明它在哪个键下 | 机器 |
 | `artifacts` | 数组 | 输出文件清单 | 机器 |
-| `skill_report` | 对象 | Skill 名称与版本、锚点格式说明、路径、所用提取器、阅读覆盖、用时 | 机器 |
+| `skill_report` | 对象 | Skill 名称与版本、锚点格式说明、路径、所用提取器、阅读覆盖、用时（`timing`：各命令次数、程序自身秒数 `script_seconds`、从首次 prepare 起的 `wall_seconds`、退回修改的步数 `units_sent_back`）；分步流程另有 `guided`：`units` 全部步骤，`written_by_model` 模型写的，`program_choice` 保留程序所选原句的，`repaired` 去掉了有问题条目的，`handed_back_unchanged` 模型原样交回程序原句的 | 机器 |
 
 ### `status_detail`（状态对象）
 
@@ -142,7 +143,10 @@
 | `parse.state`、`parse.reason` | 论文解析：`ok`、`partial`、`failed`，及原因代码 |
 | `contract` | `required` 必填数，`filled` 已填数，`declared_missing` 声明缺失数，`unfilled` 未填字段名 |
 | `anchors` | 引用数、已解析数、未解析数、证据条数、核对的数值数、未通过数 |
+| `notes` | 笔记的计数：`sections_noted` 写了笔记的章节数，`main_sections_covered` 一级章节覆盖数，`section_order` 顺序是否与论文一致，`card_fields_filled` 卡片字段，`knowledge_points` 知识点数，`key_notes_with_anchor` 带出处的关键笔记数，`declared_missing` 各类缺失声明的条数 |
 | `human_takeover` | 人工可以接手的位置，逐条 |
+| `evidence` | 证据表在哪个键下（`field`）、多少条（`entries`）；引文由程序从原文逐字复制 |
+| `effort` | 实测的代价：`wall_seconds` 从首次 prepare 到写出结果的秒数（含模型的时间），`commands` 命令次数，`sent_back_for_correction` 退回修改的次数，`points_for_a_person` 留给人的确认点数 |
 
 判定规则：
 
@@ -151,6 +155,7 @@
 | 草稿含 `refuse` | `refused` |
 | 论文读不出来 | `cannot_determine`（有材料但不可读）或 `failed`（没有材料） |
 | 有校验错误、有未填字段、或论文只读出一部分 | `partial` |
+| 分步流程里模型一步没写、论文卡片是程序的选择、或三分之一以上的章节步骤是程序的选择 | `partial` |
 | 必填字段中一半以上声明缺失 | `cannot_determine` |
 | 以上都不是 | `success` |
 

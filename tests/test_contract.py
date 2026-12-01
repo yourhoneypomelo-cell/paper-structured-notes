@@ -134,7 +134,11 @@ def test_prepare_saves_partial_result_with_every_contract_field(make_case):
     for field in CONTRACT:
         assert field in result, field
     assert result["status_detail"]["state"] == "partial"
-    assert set(CONTRACT) - set(["evidence", "uncertainty", "status"]) <= set(result["status_detail"]["contract"]["unfilled"])
+    # The early result holds the program's own choice of sentences for the note fields (guided mode, D35);
+    # a field the program cannot fill stays empty and is listed, and the reason says no model has written yet.
+    assert "funding" in result["status_detail"]["contract"]["unfilled"]
+    assert u"模型尚未写入笔记" in result["status_detail"]["reasons"][0]
+    assert result["section_summaries"] and result["paper_card"], "the note fields hold the program's choice"
     assert "EARLY RESULT saved" in out
 
 
@@ -162,16 +166,31 @@ def test_full_run_writes_all_fields_and_envelope(ready_case):
     for key in ENVELOPE + ["artifacts", "skill_report"]:
         assert key in result, key
     assert result["status"] == "success", "a contract that only names the field gets the state word"
-    assert list(result).index("status_detail") == len(CONTRACT) + 1, "the status object follows the contract fields"
+    # D36: the state and its reasons stand directly after case_id; the evidence table is the last contract field
+    assert list(result)[:3] == ["case_id", "status", "status_detail"], list(result)[:4]
+    contract_part = [key for key in result if key in CONTRACT]
+    assert contract_part[-1] == "evidence" and set(contract_part) == set(CONTRACT), contract_part
+    assert list(result).index("evidence") < list(result).index("verification"), "contract fields before the envelope"
+    text = open(os.path.join(ready_case.out, "result.json"), "r", encoding="utf-8").read()
+    assert text.index('"status"') < 0.02 * len(text) + 40, "the state is at the head of the file, not behind the evidence table"
+    digest = result["status_detail"]["notes"]
+    assert digest["section_order"] == "as in the paper" and digest["card_fields_filled"] == "8/8", digest
+    assert digest["key_notes_with_anchor"].split("/")[0] == digest["key_notes_with_anchor"].split("/")[1]
+    assert result["status_detail"]["evidence"]["field"] == "evidence" and result["status_detail"]["evidence"]["entries"] == len(result["evidence"])
     assert result["status_detail"]["state"] == "success"
     assert result["status_detail"]["parse"]["state"] == "ok"
     assert result["status_detail"]["contract"]["unfilled"] == []
 
 
-def test_contract_fields_come_right_after_case_id(ready_case):
+def test_state_comes_first_then_the_contract_fields_with_the_evidence_table_last(ready_case):
+    """D36: case_id, the state and its detail, the contract fields in the contract's order (the field that
+    holds the evidence table last among them), then what the program adds."""
     ready_case.run("finalize")
     keys = list(ready_case.result())
-    assert keys[1:1 + len(CONTRACT)] == list(CONTRACT)
+    assert keys[:3] == ["case_id", "status", "status_detail"]
+    rest = [name for name in CONTRACT if name not in ("status", "evidence")]
+    assert keys[3:3 + len(rest) + 1] == rest + ["evidence"], keys
+    assert all(keys.index(name) < keys.index("verification") for name in CONTRACT)
 
 
 def test_directives_place_program_data(ready_case):
@@ -216,7 +235,8 @@ def test_status_directive_follows_string_type_and_enum(make_case):
     assert detail["state"] == "success" and detail["reasons"] and "human_takeover" in detail
     assert detail["parse"]["state"] == "ok" and detail["contract"]["unfilled"] == []
     keys = list(result)
-    assert keys.index("status_detail") == keys.index("state_word") + 1, "right after the contract fields"
+    assert keys[:3] == ["case_id", "status", "status_detail"], "the state and its detail lead the file (D36)"
+    assert keys.index("state_word") == 4, "the other contract fields keep the contract's order"
     assert "computed_status" not in result["skill_report"]
 
 

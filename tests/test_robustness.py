@@ -297,8 +297,12 @@ def test_text_formats_need_only_the_standard_library(make_case, monkeypatch):
 # ----------------------------------------------------------------------------- repeatability (AC9)
 
 def strip_timing(result):
+    """A result without what the clock and the number of commands put into it."""
     result = json.loads(json.dumps(result))
     result["skill_report"].pop("timing", None)
+    for key in ("status_detail", "status"):
+        if isinstance(result.get(key), dict):
+            result[key].pop("effort", None)
     return result
 
 

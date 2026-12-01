@@ -1,6 +1,6 @@
 # AnchorNote：带锚点的论文结构化笔记 Skill
 
-`paper-structured-notes`（产品名 AnchorNote，当前 1.3.0）是一个 Agent Skill：把一篇论文整理成与原文章节对齐、字段齐备、
+`paper-structured-notes`（产品名 AnchorNote，当前 1.4.0）是一个 Agent Skill：把一篇论文整理成与原文章节对齐、字段齐备、
 每条都能回到原文的结构化笔记，并写出案例合同要求的 `result.json`。
 它为 Bohrium Playground 赛题“阅读10｜文献总结与结构化笔记”而写，也可以装进其他支持 Skill 的 Agent 单独使用。
 
@@ -16,6 +16,9 @@
 3. 程序按块号把原文逐字复制成引文，核对笔记里的每个数值是否出现在所引的句子里，
    检查合同字段是否齐全、章节顺序是否与论文一致、知识点是否重复。
 4. 结果的状态（成功、部分完成、无法判断、拒答、运行失败）由这些校验算出，模型不能自己声明成功。
+5. 1.4.0 起默认分步进行：程序先按原句选好一份完整的保底笔记并写出结果，再一步一步带着模型写。每一步模型只交几行文本，
+   当场检查，做完一步保存一次；模型没写的步骤保留程序选的原句，结果里标明每一步是谁写的。
+   这样做是为了让参数小的模型也能交出字段齐全、出处可查的结果。
 
 方法的每一步和它的边界写在 [`submission/references/method.md`](submission/references/method.md)。
 
@@ -23,8 +26,8 @@
 
 | 路径 | 内容 |
 | --- | --- |
-| [`submission/`](submission/) | Skill 本体：`SKILL.md`、10 个 Python 脚本、方法说明、字段字典、锚点格式、异常对照表、笔记模板、最小示例 |
-| [`tests/`](tests/) | pytest 用例：合同读取、版面与章节、锚点与数值核对、异常输入、提交格式；`test_page_truth.py` 的断言是对着页面图写的 |
+| [`submission/`](submission/) | Skill 本体：`SKILL.md`、11 个 Python 脚本、方法说明、字段字典、锚点格式、异常对照表、手写草稿的做法、笔记模板、最小示例 |
+| [`tests/`](tests/) | pytest 用例：合同读取、版面与章节、锚点与数值核对、异常输入、提交格式、分步流程（`test_guided.py`）；`test_page_truth.py` 的断言是对着页面图写的 |
 | [`bench/`](bench/) | 在 DeepSeek Harness 上做有无 Skill 对照的脚本，和三个自拟案例（论文从 arXiv 下载，不随仓库分发） |
 | [`tools/`](tools/) | 生成并核对示例输出、导出本仓库、核对公开链接；`page_overlay.py` 把索引的块画回页面，`corpus_check.py` 对照别人写的期望文件计数，`zh_corpus_check.py` 在十五篇中文期刊论文上对照出版社页面、PDF 书签和元数据计数（清单在 `zh_corpus.json`），`check_survey.py` 核对调研里的出处 |
 | [`docs/reports/blind-runs.md`](docs/reports/blind-runs.md) | 四次试跑的记录：发现了什么，因此改了什么，还有什么没解决 |
@@ -72,11 +75,17 @@ python submission/scripts/anchornote.py prepare \
 规则修不了。评审报告在 `docs/reports/page-judges/Z1.md` 到 `Z3-round2.md`，经过在 `docs/reports/multimodal-review.md` 最后一节。
 `tests/test_zh_page_truth.py` 的 42 项里有 40 项在 1.2.0 的脚本上不过，另 2 项守住不该变的行为；其中 7 项针对第二轮评审
 发现的变差和回退，在评审第二轮看到的脚本上不过。
+1.4.0 的来由：到 1.3.0 为止，模型要读完全文、一次写出一两万字的 JSON 草稿、再在“校验、修改”里打转，中间什么都不保存；
+能力弱的模型在这四处都会栽。1.4.0 把流程改成分步（见上面第 5 条），`SKILL.md` 从 13.9 KB 减到 8.5 KB，只讲这一个循环；
+`result.json` 里状态和核对计数紧跟 `case_id`，不再排在占文件六成的证据表后面。这些改动参照了对 154 份论文、文档和帖子的阅读
+（弱模型在多步工具任务上怎么失败、带出处的摘要怎么核对、评审模型看重什么），每项采纳的做法都有测试；
+`tests/test_guided.py` 的 34 项在 1.3.0 上没有可比的命令。分步流程在弱模型上的实际表现还没有测，见下面第一条。
 
 没有做到的，直说：
 
-- 还没有在官方 DeepSeek Harness 上测过有无 Skill 的差别。四次试跑用的是另一个模型充当代理，
-  只能说明流程走得通、哪里让代理为难，不能说明得分。`bench/` 里的脚本用来补这次测量。
+- 还没有在官方 DeepSeek Harness 上测过有无 Skill 的差别，也还没有用弱模型跑过 1.4.0 的分步流程。四次试跑用的是另一个模型充当代理，
+  只能说明流程走得通、哪里让代理为难，不能说明得分。`bench/` 里的脚本用来补这次测量。分步流程里已经验证的是程序这一侧：
+  打印出的命令在 POSIX shell 里原样可运行，中途在任何一步停下都留有完整结果。
 - 程序核对的是位置、引文和数值，不判断转述是否忠实于原意。这一条和其他限制列在
   [`submission/README.md`](submission/README.md) 的“适用范围与限制”里。
 - 公式的文字层会丢掉分式和根号：一条“逐字”的公式引文可能与页面上的公式不一样，而每项校验都通过。

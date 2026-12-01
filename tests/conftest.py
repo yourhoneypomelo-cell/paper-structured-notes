@@ -193,6 +193,25 @@ class Case(object):
         raise AssertionError("no sentence contains %r" % needle)
 
 
+@pytest.fixture(autouse=True)
+def handed(monkeypatch):
+    """What a test hands in on standard input with the next `step` (a here-document in a real run).
+
+    Every test runs the commands in this process, so the real read of standard input is replaced: it would
+    read the input of pytest itself. `handed["text"] = ...` before `case.run("step")` hands a unit in.
+    """
+    import anchornote
+    box = {"text": u""}
+
+    def read(wait=1.5):
+        text, box["text"] = box["text"], u""
+        return text
+
+    monkeypatch.setattr(anchornote, "_stdin_text", read)
+    monkeypatch.setenv("ANCHORNOTE_HANDIN", "stdin")
+    return box
+
+
 @pytest.fixture
 def make_case(tmp_path):
     counter = {"n": 0}

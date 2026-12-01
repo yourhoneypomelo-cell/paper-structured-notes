@@ -63,6 +63,12 @@ def build():
         "markdown reader (standard library)"])])
     report["timing"]["generated_at"] = "2026-11-30T00:00:00+0800"
     report["timing"]["script_seconds"] = 0.5
+    # (times differ from run to run: the sample carries fixed ones, as its notice says it is a sample)
+    if "wall_seconds" in report["timing"]:
+        report["timing"]["wall_seconds"] = 1
+    detail = sample.get("status_detail") if isinstance(sample.get("status_detail"), dict) else sample.get("status")
+    if isinstance(detail, dict) and isinstance(detail.get("effort"), dict):
+        detail["effort"]["wall_seconds"] = 1
     notes = u"> " + NOTICE + u"\n\n" + notes
     return dumps_pretty(sample) + "\n", notes
 
