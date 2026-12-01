@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 from an_common import read_bytes, read_json, sha256_file
-from an_formats import PUA_SYMBOL, symbol_text  # noqa: E402
+from an_formats import PUA_SYMBOL, RAISED_RUN, SYMBOL_PUA, symbol_text  # noqa: E402
 from an_formats import clean_line, units_from_bytes, units_from_docx, units_from_json
 
 # Tried in this order: the two fast extractors with exact line boxes first, then the slower ones.
@@ -216,10 +216,52 @@ def bold_share(spans):
     return 0.0
 
 
-# a raised run that could be read as part of the text before it: a number, letters, or a sign before them
-_RAISED_RUN = re.compile(u"^(?:[+\\-−–—]?[0-9A-Za-z\u0370-\u03ff]|[+\\-−–—]$)")
+_RAISED_RUN = RAISED_RUN
 # fonts whose private-use code points are pictures, not Symbol-font letters
 _DINGBAT_FONT = re.compile(u"wingding|webding|dingbat|marlett", re.I)
+# The Symbol font and the fonts made after it (the Euclid Symbol of MathType) hold Greek letters where a
+# text font holds Latin ones, and no Latin letter at all. A file whose character map says otherwise
+# gives 's' for a sigma and 'W' for an omega: 'ds/dW' where the page prints dσ/dΩ.
+_SYMBOL_FONT = re.compile(u"(?:^|\\+)(?:euclid ?symbol|symbol(?:mt|ps)?|mt ?symbol)(?:$|[-,])", re.I)
+_SYMBOL_LETTERS = dict((code, SYMBOL_PUA[0xF000 + code]) for code in
+                       list(range(0x41, 0x5B)) + list(range(0x61, 0x7B)))
+# The font of Founder typesetting that holds the pieces of tall brackets stores them at the codes the
+# Symbol font uses, and its character map calls them accented letters: the three pieces of a brace
+# read 'ì í î' with 'ï' between them. The top piece is written as the bracket; the others say nothing more.
+_PIECE_FONT = re.compile(u"(?:^|\\+)FZS_Extra", re.I)
+_PIECE_LETTERS = dict((code, SYMBOL_PUA.get(0xF000 + code, u"")) for code in range(0xE6, 0xFF))
+_PIECE_LETTERS[0xE02E] = u"\u2016"      # the bar of a norm
+
+
+def glyph_number_fonts(blocks):
+    """Fonts of a page whose text is glyph numbers and not characters. Returns a set of font names.
+
+    A drawing program can embed a Chinese font under the name of the character map it was read with
+    ('FZSSK--GBK1-0-GBK-EUC-H...') and no map back to characters. Its text is then the numbers of its
+    glyphs: the digits and blanks of a figure label come out below the printable range (as control
+    characters, or as U+FFFD), its letters shifted ('FEED' reads "'&&%"), and its Chinese characters
+    as whatever has that number. Such a font is known by its name and by a tenth or more of what it
+    sets being unreadable; nothing it sets can be read, so all of it is written as U+FFFD.
+    """
+    counts = {}
+    for block in blocks:
+        for raw in block.get("lines", []) if block.get("type", 0) == 0 else []:
+            for span in raw.get("spans", []):
+                name = span.get("font") or ""
+                if not _CMAP_NAMED_FONT.search(name):
+                    continue
+                entry = counts.setdefault(name, [0, 0])
+                for ch in span.get("text", ""):
+                    if ch in u" \t\n\r\u00a0":
+                        continue
+                    entry[1] += 1
+                    entry[0] += 1 if (u"\x01" <= ch <= u"\x1f" or ch == u"\ufffd") else 0
+    return set(name for name, (odd, total) in counts.items() if odd >= 3 and odd >= 0.1 * total)
+
+
+# the name of a character map of the Adobe collections inside a font name
+_CMAP_NAMED_FONT = re.compile(u"-(?:EUC|UCS2|UTF16|RKSJ|B5)-[HV]|(?:GBK2K|B5pc|GBpc)-[HV]")
+_NOT_BLANK = re.compile(u"\\S")
 
 
 def glyph_rows(top, bottom, baseline, size):
@@ -325,6 +367,30 @@ def _pdf_pymupdf(path, budget, password, start=0):
     pages = []
     pending = []
     count = doc.page_count
+    # A font that one page shows to hold glyph numbers holds them on every page: a page with three
+    # labels of a chart shows too little of it to tell. Looked for only in files that have such a font.
+    doc_unreadable = set()
+    try:
+        suspect = [pno for pno in range(start, count)
+                   if any(_CMAP_NAMED_FONT.search(str(item[3])) for item in doc.get_page_fonts(pno))][:60]
+    except Exception:
+        suspect = []
+    if suspect:
+        seen = []
+        for pno in suspect:
+            if budget.left() < 10:
+                break
+            try:
+                seen += (doc[pno].get_text("dict", flags=flags) if flags else doc[pno].get_text("dict")).get("blocks", [])
+            except Exception:
+                continue
+        doc_unreadable = glyph_number_fonts(seen)
+        if doc_unreadable:
+            # the fonts of one drawing: where one of them is glyph numbers, the others named this way are
+            # too, however few characters they set ('9' for the 'X' of an axis, three times on a page)
+            doc_unreadable |= set(span.get("font") for block in seen if block.get("type", 0) == 0
+                                  for line in block.get("lines", []) for span in line.get("spans", [])
+                                  if _CMAP_NAMED_FONT.search(span.get("font") or ""))
     for pno in range(start, count):
         if budget.left() < 2:
             pending = list(range(pno + 1, count + 1))
@@ -336,6 +402,7 @@ def _pdf_pymupdf(path, budget, password, start=0):
             data = page.get_text("dict")
         lines = []
         sideways = []
+        unreadable = glyph_number_fonts(data.get("blocks", [])) | doc_unreadable
         for block in data.get("blocks", []):
             if block.get("type", 0) != 0:
                 continue
@@ -350,8 +417,24 @@ def _pdf_pymupdf(path, budget, password, start=0):
                 pieces = []
                 raised = False      # the run before this one was raised: one mark for 'cm' '−' '1'
                 tail_raised = False
+                lead_raised = False
+                # A run is raised when the file says so, or when it is small and stands above the baseline
+                # of the run that takes the most room on the line. Founder typesetting sets 'cm' and a
+                # raised '-1' at half the size without the flag, and starts a new line object there.
+                direction = raw.get("dir", (1.0, 0.0))
+                wide = [s for s in spans if s.get("text", "").strip() and s.get("bbox")]
+                ref = max(wide, key=lambda s: s["bbox"][2] - s["bbox"][0]) if wide else None
+                ref_size = float(ref.get("size", 0) or 0) if ref else 0.0
+                ref_base = ref["origin"][1] if (ref and ref.get("origin") and abs(direction[1]) <= 0.5) else None
                 for span in spans:
                     piece = span.get("text", "")
+                    font = span.get("font") or ""
+                    if font in unreadable:
+                        piece = _NOT_BLANK.sub(u"\ufffd", piece)
+                    elif _SYMBOL_FONT.search(font):
+                        piece = piece.translate(_SYMBOL_LETTERS)
+                    elif _PIECE_FONT.search(font):
+                        piece = piece.translate(_PIECE_LETTERS)
                     if PUA_SYMBOL.search(piece):
                         # before the test for a raised run: the minus of 'cm' '−' '1' is such a character
                         if _DINGBAT_FONT.search(span.get("font") or ""):
@@ -362,11 +445,23 @@ def _pdf_pymupdf(path, budget, password, start=0):
                     if not piece.strip():
                         pieces.append(piece)
                         continue
-                    sup = bool(span.get("flags", 0) & 1) and len(piece.strip()) <= 12
-                    if sup and not raised and "".join(pieces).strip() and _RAISED_RUN.match(piece.strip()):
-                        lead = len(piece) - len(piece.lstrip())
-                        piece = piece[:lead] + "^" + piece[lead:]
-                        tail_raised = True
+                    sup = bool(span.get("flags", 0) & 1)
+                    if not sup and ref_base is not None and span is not ref and span.get("origin"):
+                        small = float(span.get("size", 0) or 0)
+                        # (a third of the type size or more: raised runs stand 0.4 to 0.55 above the
+                        # baseline; the lower half of a fraction that is itself an exponent stands 0.25
+                        # above it, and marked alone it would turn a root into a square)
+                        sup = 0 < small <= 0.8 * ref_size and span["origin"][1] <= ref_base - 0.33 * ref_size
+                    sup = sup and len(piece.strip()) <= 12
+                    if sup and not raised and _RAISED_RUN.match(piece.strip()):
+                        if "".join(pieces).strip():
+                            lead = len(piece) - len(piece.lstrip())
+                            piece = piece[:lead] + "^" + piece[lead:]
+                            tail_raised = True
+                        else:
+                            # the raised run opens this piece: whether it belongs to the piece before it
+                            # on the row is known only when the rows are put together
+                            lead_raised = True
                     elif not sup:
                         tail_raised = False
                     raised = sup
@@ -374,7 +469,6 @@ def _pdf_pymupdf(path, budget, password, start=0):
                 text = clean_line("".join(pieces))
                 if not text:
                     continue
-                direction = raw.get("dir", (1.0, 0.0))
                 turned = None
                 if abs(direction[1]) > 0.5:
                     # Text at a right angle: the stamp in the margin of an arXiv paper, the axis label of
@@ -417,6 +511,24 @@ def _pdf_pymupdf(path, budget, password, start=0):
                               block.get("number", -1))
                 entry["smax"] = round(max(float(s.get("size", 0)) for s in spans
                                           if s.get("text", "").strip() or len(spans) == 1), 1)
+                if ref_base is not None:
+                    entry["base"] = round(ref_base, 1)
+                if lead_raised:
+                    entry["raised_lead"] = True
+                if ref_base is not None and len(pieces) == len(spans):
+                    # A short run, a gap of about one character, then text: where the gap stands is kept,
+                    # so that the row can be cut there when what stands before the gap turns out to be
+                    # the number and the title of a section set at the start of its paragraph.
+                    shown = [k for k, s in enumerate(spans) if pieces[k].strip() and s.get("bbox")]
+                    for a, b in zip(shown, shown[1:]):
+                        if spans[b]["bbox"][0] - spans[a]["bbox"][2] >= 0.9 * ref_size:
+                            # ('1.3.3', a gap, '热力学模型', a gap, the text: the second gap is the one)
+                            lead_text, rest_text = clean_line("".join(pieces[:b])), clean_line("".join(pieces[b:]))
+                            if len(lead_text) > 24 or re.search(u"[。；，：:;,]", lead_text):
+                                break
+                            if len(lead_text) >= 2 and len(rest_text) >= 4:
+                                entry.setdefault("gap_split", []).append(
+                                    [lead_text, round(spans[a]["bbox"][2], 1), rest_text, round(spans[b]["bbox"][0], 1)])
                 filled = [s for s in spans if s.get("text", "").strip()]
                 if filled:
                     # the line starts in bold: a bold phrase may run on from the line above

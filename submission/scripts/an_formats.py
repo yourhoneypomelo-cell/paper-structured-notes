@@ -38,10 +38,21 @@ _SYMBOL_CODES = {
     0xD5: u"\u220f", 0xD6: u"\u221a", 0xD7: u"\u22c5", 0xD8: u"\u00ac", 0xD9: u"\u2227", 0xDA: u"\u2228",
     0xDB: u"\u21d4", 0xDC: u"\u21d0", 0xDD: u"\u21d1", 0xDE: u"\u21d2", 0xDF: u"\u21d3", 0xE0: u"\u25ca",
     0xE1: u"\u2329", 0xE5: u"\u2211", 0xF1: u"\u232a", 0xF2: u"\u222b",
+    # The pieces a tall bracket is built from: top, extension, middle and bottom, each a character of its
+    # own on its own row of the formula. The top piece is written as the bracket, so a brace over three
+    # rows reads '{' once, where the formula begins. The others are written as BRACKET_PIECE: they
+    # still show that the rows they stand on are rows of a formula, and are taken out of the text of
+    # the finished blocks.
+    0xE6: u"(", 0xE7: u"\uf8fe", 0xE8: u"\uf8fe", 0xE9: u"[", 0xEA: u"\uf8fe", 0xEB: u"\uf8fe", 0xEC: u"{",
+    0xED: u"\uf8fe", 0xEE: u"\uf8fe", 0xEF: u"\uf8fe", 0xF6: u")", 0xF7: u"\uf8fe", 0xF8: u"\uf8fe", 0xF9: u"]",
+    0xFA: u"\uf8fe", 0xFB: u"\uf8fe", 0xFC: u"}", 0xFD: u"\uf8fe", 0xFE: u"\uf8fe",
 }
+BRACKET_PIECE = u"\uf8fe"
 _SYMBOL_GREEK = (u"\u0391\u0392\u03a7\u0394\u0395\u03a6\u0393\u0397\u0399\u03d1\u039a\u039b\u039c\u039d\u039f\u03a0\u0398\u03a1"
                  u"\u03a3\u03a4\u03a5\u03c2\u03a9\u039e\u03a8\u0396")          # the Symbol font at A..Z
-_SYMBOL_GREEK_SMALL = (u"\u03b1\u03b2\u03c7\u03b4\u03b5\u03c6\u03b3\u03b7\u03b9\u03d5\u03ba\u03bb\u03bc\u03bd\u03bf\u03c0\u03b8"
+# (phi: the font draws the straight form at 'f' and the looped one at 'j'; text fonts draw U+03D5 straight
+# and U+03C6 looped, so these two are written by what the page shows, not by the names of the glyphs)
+_SYMBOL_GREEK_SMALL = (u"\u03b1\u03b2\u03c7\u03b4\u03b5\u03d5\u03b3\u03b7\u03b9\u03c6\u03ba\u03bb\u03bc\u03bd\u03bf\u03c0\u03b8"
                        u"\u03c1\u03c3\u03c4\u03c5\u03d6\u03c9\u03be\u03c8\u03b6")     # at a..z
 SYMBOL_PUA = {}
 for _code in range(0x20, 0x7F):
@@ -54,6 +65,8 @@ for _code, _ch in _SYMBOL_CODES.items():
     if _code >= 0xA0:
         SYMBOL_PUA[0xF000 + _code] = _ch
 PUA_SYMBOL = re.compile(u"[\uf020-\uf0ff]")
+# a raised run that could be read as part of the text before it: a number, letters, or a sign before them
+RAISED_RUN = re.compile(u"^(?:[+\\-−–—]?[0-9A-Za-z\u0370-\u03ff]|[+\\-−–—]$)")
 
 
 # The same code points in a dingbat font are list bullets. Without the font name only those can be told
@@ -428,7 +441,8 @@ class NumberSequence(object):
             return
         self._entered(style)
 
-    def accept(self, number):
+    def accept(self, number, reach=2):
+        """Whether `number` follows the last one; `reach` is how far a sub-section number may run ahead."""
         if number is None:
             return True
         style = self._style(number)
@@ -448,9 +462,9 @@ class NumberSequence(object):
             last = self.last
             ok = False
             if len(parts) == len(last):
-                ok = parts[:-1] == last[:-1] and 0 < parts[-1] - last[-1] <= 2
+                ok = parts[:-1] == last[:-1] and 0 < parts[-1] - last[-1] <= (reach if len(parts) >= 2 else 2)
             elif len(parts) == len(last) + 1:
-                ok = parts[:-1] == last and parts[-1] <= 2
+                ok = parts[:-1] == last and parts[-1] <= reach
             elif len(parts) < len(last):
                 ok = parts[:-1] == last[:len(parts) - 1] and 0 < parts[-1] - last[len(parts) - 1] <= 2
             if not ok and self.restart:

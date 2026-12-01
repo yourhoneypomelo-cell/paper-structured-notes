@@ -1,6 +1,6 @@
 # AnchorNote：带锚点的论文结构化笔记 Skill
 
-`paper-structured-notes`（产品名 AnchorNote，当前 1.2.0）是一个 Agent Skill：把一篇论文整理成与原文章节对齐、字段齐备、
+`paper-structured-notes`（产品名 AnchorNote，当前 1.3.0）是一个 Agent Skill：把一篇论文整理成与原文章节对齐、字段齐备、
 每条都能回到原文的结构化笔记，并写出案例合同要求的 `result.json`。
 它为 Bohrium Playground 赛题“阅读10｜文献总结与结构化笔记”而写，也可以装进其他支持 Skill 的 Agent 单独使用。
 
@@ -53,9 +53,9 @@ python submission/scripts/anchornote.py prepare \
 
 | 命令 | 结果 |
 | --- | --- |
-| `python -m pytest tests -q` | 537 项通过（其中 20 项需要 `python bench/fetch_papers.py` 下载的三篇论文，没有就跳过） |
+| `python -m pytest tests -q` | 579 项通过（其中 20 项需要 `python bench/fetch_papers.py` 下载的三篇论文，15 项需要 `python tools/zh_corpus_check.py --papers bench/zh-papers --fetch` 下载的十五篇中文期刊论文，没有就跳过） |
 | `python tools/corpus_check.py --expectations DeepPaperNote/evals/expectations --papers DIR --fetch` | DeepPaperNote 语料中的 21 篇 arXiv 论文：图表编号 338 个找到 338 个，题注首尾 42 条全对，标题对 19 篇。1.0.0 是 335、37、19。只用 `pdftotext` 是 337、40、18；只用 pypdf 是 336、题注结尾 21、15 |
-| `python tools/zh_corpus_check.py --fetch --papers DIR` | 十五篇大陆中文期刊论文（化工学报、北京化工大学学报、工程科学学报、物理学报、计算机研究与发展）。用 PyMuPDF：标题 8/8，PDF 书签里的章节标题 68/69、多认 1 个，图 79/80，表 20/20，题注文字与出版社页面一致 100/100，参考文献条目 228/243，摘要 15/15。1.1.0 在同一批论文上：章节标题 63/69、多认 12 个，带编号的论文里另有 21 行正文被当成标题，同一编号的题注块多出 202 块，参考文献一节 15 篇只认出 9 篇。只用 `pdftotext`：标题 8/8，章节标题 63/69，题注文字 98/100（之前 0/8、64/69、75/100，且有 220 行正文被当成标题）。只用 pdfplumber 或 pdfminer 时题注文字只有 21/100、24/100。逐项结果在 `docs/reports/zh-corpus-pymupdf.json` 和 `zh-corpus-pdftotext.json` |
+| `python tools/zh_corpus_check.py --fetch --papers DIR` | 十五篇大陆中文期刊论文（化工学报、北京化工大学学报、工程科学学报、物理学报、计算机研究与发展）。用 PyMuPDF：标题 8/8，PDF 书签里的章节标题 68/69、多认 0 个，图 79/80，表 20/20，题注文字与出版社页面一致 100/100，参考文献条目 243/243（1.2.0 是 228），摘要 15/15。1.1.0 在同一批论文上：章节标题 63/69、多认 12 个，带编号的论文里另有 21 行正文被当成标题，同一编号的题注块多出 202 块，参考文献一节 15 篇只认出 9 篇。只用 `pdftotext`：标题 8/8，章节标题 63/69，题注文字 98/100（之前 0/8、64/69、75/100，且有 220 行正文被当成标题）。只用 pdfplumber 或 pdfminer 时题注文字只有 21/100、24/100。逐项结果在 `docs/reports/zh-corpus-pymupdf.json` 和 `zh-corpus-pdftotext.json` |
 | `python tools/check_survey.py` | 调研的 27 处源码引用都能在所引的行里找到 |
 | `python submission/scripts/an_faults.py` | 在自带示例上注入 17 类错误，全部检出；其中 13 类是报错级，都使状态不为“成功”。另演示 2 类程序看不出的错误（结论范围被夸大、小整数计数写错） |
 | `python submission/scripts/anchornote.py selftest` | 通过 |
@@ -67,6 +67,11 @@ python submission/scripts/anchornote.py prepare \
 另外 16 项守住不该变的行为；`tests/test_page_truth.py` 的 20 项里有 11 项在 1.0.0 上不过。1.2.0 的三个测试文件在它之前的脚本上：
 `test_zh_journals.py` 41 项有 39 项不过，`test_caption_labels.py` 86 项有 52 项不过，`test_anchor_support.py` 7 项全不过。
 1.2.0 的来由：题目把“非中文论文”列为特殊情况，而此前的检验用的多是英文论文；换到中文期刊上，1.1.0 的问题见上表。
+1.3.0 的来由：1.2.0 在中文期刊上只用程序对过出版社给的事实，没有人对着页面读过。三位只看页面图和块文字的评审读了
+这十五篇里的 61 页：第一轮 334 处问题（高 59），没有一页干净；改后第二轮剩 280 处（高 43），其中 27 处高等级是行间公式，
+规则修不了。评审报告在 `docs/reports/page-judges/Z1.md` 到 `Z3-round2.md`，经过在 `docs/reports/multimodal-review.md` 最后一节。
+`tests/test_zh_page_truth.py` 的 42 项里有 40 项在 1.2.0 的脚本上不过，另 2 项守住不该变的行为；其中 7 项针对第二轮评审
+发现的变差和回退，在评审第二轮看到的脚本上不过。
 
 没有做到的，直说：
 

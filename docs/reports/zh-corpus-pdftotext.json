@@ -4,9 +4,10 @@
   "papers": 15,
   "titles": "8/8",
   "headings_found": "63/69",
-  "headings_extra": 1,
+  "headings_extra": 0,
   "sequence_gaps": 9,
-  "unnumbered_headings": 10,
+  "unnumbered_headings": 5,
+  "english_title_sections": 5,
   "figures_found": "79/80",
   "tables_found": "20/20",
   "labels_missing_all": 1,
@@ -17,28 +18,27 @@
   "reference_sections": "15/15",
   "abstracts": "15/15",
   "wide_on_two_column_page": 9,
-  "open_end": 235,
+  "open_end": 233,
   "starts_with_continuation": 1,
   "undecodable_blocks": 0,
   "papers_with_ocr_pages": 0,
   "papers_with_warnings": 3,
-  "paragraphs": 1179,
-  "seconds": 37.2
+  "paragraphs": 1163,
+  "seconds": 21.7
  },
  "papers": [
   {
    "id": "hgxb-44573",
-   "seconds": 2.8,
+   "seconds": 1.9,
    "extractor": "pdftotext -bbox-layout",
-   "blocks": 264,
+   "blocks": 256,
    "body_size": 10.0,
    "problems": [
     "heading number missing from the sequence: 2.1",
     "unnumbered heading in a numbered paper: PANI/NCPP/CdS 170.3 426 双功能助催化剂（NiCoP/NiCoPi） +导电聚",
     "unnumbered heading in a numbered paper: CdS/CuS/ZnS （C 2 C 5） 6.401 4 Cd-Cu 共掺杂+三元异质结+硫/锌空",
     "caption of Figure 4 does not read 'PdS/In2S3催化剂的（a）制备流程示意图和'",
-    "references: 93 blocks, the paper lists 70",
-    "paragraph wider than a column on a two-column page: B052 p5 PdS/In 2 S 3 催化剂的（a）制备流程示意图和（b",
+    "paragraph wider than a column on a two-column page: B054 p5 PdS/In 2 S 3 催化剂的（a）制备流程示意图和（b",
     "warning: pages 14 are set at a right angle (a table turned on its side) and were read in the frame of their text"
    ],
    "title_ok": true,
@@ -46,6 +46,7 @@
     "2.1"
    ],
    "unnumbered_headings": 2,
+   "english_title_sections": 0,
    "figures": {
     "expected": 20,
     "found": 20,
@@ -66,7 +67,7 @@
    },
    "references": {
     "expected": 70,
-    "found": 93,
+    "found": 70,
     "section": true
    },
    "paragraphs": 108,
@@ -82,16 +83,15 @@
   },
   {
    "id": "hgxb-44578",
-   "seconds": 2.5,
+   "seconds": 1.3,
    "extractor": "pdftotext -bbox-layout",
-   "blocks": 198,
+   "blocks": 193,
    "body_size": 10.0,
-   "problems": [
-    "references: 49 blocks, the paper lists 35"
-   ],
+   "problems": [],
    "title_ok": true,
    "sequence_gaps": [],
    "unnumbered_headings": 0,
+   "english_title_sections": 0,
    "figures": {
     "expected": 11,
     "found": 11,
@@ -112,10 +112,10 @@
    },
    "references": {
     "expected": 35,
-    "found": 49,
+    "found": 35,
     "section": true
    },
-   "paragraphs": 73,
+   "paragraphs": 74,
    "wide_on_two_column_page": 0,
    "open_end": 22,
    "starts_with_continuation": 0,
@@ -126,20 +126,20 @@
   },
   {
    "id": "hgxb-44586",
-   "seconds": 2.2,
+   "seconds": 1.2,
    "extractor": "pdftotext -bbox-layout",
-   "blocks": 124,
+   "blocks": 122,
    "body_size": 10.0,
    "problems": [
     "Figure 9 has no caption block",
     "Figure 11 is not in the paper",
     "caption of Figure 3 does not read 'A-COF材料的（a）TEM谱图，（b）XRD谱'",
-    "references: 42 blocks, the paper lists 33",
-    "paragraph wider than a column on a two-column page: B081 p9 QPTP-COF AEM and QPTP AEM (a) "
+    "paragraph wider than a column on a two-column page: B083 p9 QPTP-COF AEM and QPTP AEM (a) "
    ],
    "title_ok": true,
    "sequence_gaps": [],
    "unnumbered_headings": 0,
+   "english_title_sections": 0,
    "figures": {
     "expected": 10,
     "found": 9,
@@ -164,7 +164,7 @@
    },
    "references": {
     "expected": 33,
-    "found": 42,
+    "found": 33,
     "section": true
    },
    "paragraphs": 37,
@@ -178,21 +178,20 @@
   },
   {
    "id": "hgxb-44591",
-   "seconds": 2.6,
+   "seconds": 1.6,
    "extractor": "pdftotext -bbox-layout",
-   "blocks": 278,
+   "blocks": 271,
    "body_size": 10.0,
    "problems": [
     "heading number missing from the sequence: 1.3",
-    "unnumbered heading in a numbered paper: 式中 T 为燃料电池的温度。 ( ) ∂t",
-    "unnumbered heading in a numbered paper: D O ,MPL 2 2D eff O ,GDL 2",
-    "references: 58 blocks, the paper lists 41"
+    "unnumbered heading in a numbered paper: D O ,MPL 2 2D eff O ,GDL 2"
    ],
    "title_ok": true,
    "sequence_gaps": [
     "1.3"
    ],
-   "unnumbered_headings": 2,
+   "unnumbered_headings": 1,
+   "english_title_sections": 0,
    "figures": {
     "expected": 14,
     "found": 14,
@@ -213,12 +212,12 @@
    },
    "references": {
     "expected": 41,
-    "found": 58,
+    "found": 41,
     "section": true
    },
-   "paragraphs": 123,
+   "paragraphs": 122,
    "wide_on_two_column_page": 0,
-   "open_end": 25,
+   "open_end": 24,
    "starts_with_continuation": 0,
    "undecodable_blocks": 0,
    "abstract": true,
@@ -227,16 +226,15 @@
   },
   {
    "id": "hgxb-44595",
-   "seconds": 2.4,
+   "seconds": 1.4,
    "extractor": "pdftotext -bbox-layout",
-   "blocks": 229,
+   "blocks": 228,
    "body_size": 10.0,
-   "problems": [
-    "references: 44 blocks, the paper lists 34"
-   ],
+   "problems": [],
    "title_ok": true,
    "sequence_gaps": [],
    "unnumbered_headings": 0,
+   "english_title_sections": 0,
    "figures": {
     "expected": 14,
     "found": 14,
@@ -257,7 +255,7 @@
    },
    "references": {
     "expected": 34,
-    "found": 44,
+    "found": 34,
     "section": true
    },
    "paragraphs": 83,
@@ -271,18 +269,15 @@
   },
   {
    "id": "hgxb-44600",
-   "seconds": 2.2,
+   "seconds": 1.4,
    "extractor": "pdftotext -bbox-layout",
-   "blocks": 177,
+   "blocks": 171,
    "body_size": 10.0,
-   "problems": [
-    "unnumbered heading in a numbered paper: F ∂X D î",
-    "unnumbered heading in a numbered paper: 2f ) ) - 2gL 0 cos θ ΔZ ( R j +1 ) ∂F j +1",
-    "references: 41 blocks, the paper lists 30"
-   ],
+   "problems": [],
    "title_ok": true,
    "sequence_gaps": [],
-   "unnumbered_headings": 2,
+   "unnumbered_headings": 0,
+   "english_title_sections": 0,
    "figures": {
     "expected": 11,
     "found": 11,
@@ -303,7 +298,7 @@
    },
    "references": {
     "expected": 30,
-    "found": 41,
+    "found": 30,
     "section": true
    },
    "paragraphs": 60,
@@ -317,14 +312,15 @@
   },
   {
    "id": "buct-16450",
-   "seconds": 2.1,
+   "seconds": 1.2,
    "extractor": "pdftotext -bbox-layout",
-   "blocks": 123,
+   "blocks": 124,
    "body_size": 10.0,
    "problems": [
     "heading number missing from the sequence: 2",
     "heading number missing from the sequence: 3",
-    "paragraph wider than a column on a two-column page: B061 p3 2 1 当 0 < α ≤ 时，有 1 Δ ∈ (0，1 ]",
+    "paragraph wider than a column on a two-column page: B062 p3 2 1 当 0 < α ≤ 时，有 1 Δ ∈ (0，1 ]",
+    "paragraph wider than a column on a two-column page: B122 p6 Key words：non - autonomous sto",
     "warning: pages 2, 3, 4 are set at a right angle (a table turned on its side) and were read in the frame of their text"
    ],
    "sequence_gaps": [
@@ -332,6 +328,7 @@
     "3"
    ],
    "unnumbered_headings": 0,
+   "english_title_sections": 1,
    "figures": {
     "expected": null,
     "found": 1,
@@ -348,12 +345,12 @@
    },
    "references": {
     "expected": null,
-    "found": 18,
+    "found": 10,
     "section": true
    },
-   "paragraphs": 52,
-   "wide_on_two_column_page": 1,
-   "open_end": 20,
+   "paragraphs": 55,
+   "wide_on_two_column_page": 2,
+   "open_end": 22,
    "starts_with_continuation": 0,
    "undecodable_blocks": 0,
    "abstract": true,
@@ -364,13 +361,14 @@
   },
   {
    "id": "buct-16470",
-   "seconds": 2.8,
+   "seconds": 1.5,
    "extractor": "pdftotext -bbox-layout",
-   "blocks": 174,
+   "blocks": 170,
    "body_size": 10.0,
    "problems": [],
    "sequence_gaps": [],
    "unnumbered_headings": 0,
+   "english_title_sections": 1,
    "figures": {
     "expected": null,
     "found": 8,
@@ -387,12 +385,12 @@
    },
    "references": {
     "expected": null,
-    "found": 27,
+    "found": 12,
     "section": true
    },
-   "paragraphs": 72,
+   "paragraphs": 76,
    "wide_on_two_column_page": 0,
-   "open_end": 9,
+   "open_end": 10,
    "starts_with_continuation": 0,
    "undecodable_blocks": 0,
    "abstract": true,
@@ -401,14 +399,15 @@
   },
   {
    "id": "buct-16480",
-   "seconds": 2.0,
+   "seconds": 1.2,
    "extractor": "pdftotext -bbox-layout",
-   "blocks": 162,
+   "blocks": 168,
    "body_size": 10.0,
    "problems": [],
    "title_ok": true,
    "sequence_gaps": [],
    "unnumbered_headings": 0,
+   "english_title_sections": 0,
    "figures": {
     "expected": null,
     "found": 13,
@@ -425,12 +424,12 @@
    },
    "references": {
     "expected": null,
-    "found": 39,
+    "found": 19,
     "section": true
    },
    "paragraphs": 55,
    "wide_on_two_column_page": 0,
-   "open_end": 16,
+   "open_end": 15,
    "starts_with_continuation": 0,
    "undecodable_blocks": 0,
    "abstract": true,
@@ -439,17 +438,21 @@
   },
   {
    "id": "buct-16492",
-   "seconds": 2.9,
+   "seconds": 1.6,
    "extractor": "pdftotext -bbox-layout",
-   "blocks": 339,
+   "blocks": 348,
    "body_size": 10.0,
    "problems": [
-    "paragraph wider than a column on a two-column page: B058 p5 综 合 各 改 性 剂 优 点，SBS+脱硫胶粉复合改性：需",
-    "paragraph wider than a column on a two-column page: B073 p6 （1）高聚物氧化烯烃，脂肪族烷烃，SBS 橡胶性剂等 喷涂 "
+    "heading number missing from the sequence: 4.2",
+    "paragraph wider than a column on a two-column page: B057 p5 综 合 各 改 性 剂 优 点，SBS+脱硫胶粉复合改性：需",
+    "paragraph wider than a column on a two-column page: B072 p6 （1）高聚物氧化烯烃，脂肪族烷烃，SBS 橡胶性剂等 喷涂 "
    ],
    "title_ok": true,
-   "sequence_gaps": [],
+   "sequence_gaps": [
+    "4.2"
+   ],
    "unnumbered_headings": 0,
+   "english_title_sections": 1,
    "figures": {
     "expected": null,
     "found": 0,
@@ -466,12 +469,12 @@
    },
    "references": {
     "expected": null,
-    "found": 187,
+    "found": 91,
     "section": true
    },
-   "paragraphs": 88,
+   "paragraphs": 96,
    "wide_on_two_column_page": 2,
-   "open_end": 5,
+   "open_end": 6,
    "starts_with_continuation": 0,
    "undecodable_blocks": 0,
    "abstract": true,
@@ -480,9 +483,9 @@
   },
   {
    "id": "cje-2026.04.04.001",
-   "seconds": 2.9,
+   "seconds": 2.0,
    "extractor": "pdftotext -bbox-layout",
-   "blocks": 226,
+   "blocks": 217,
    "body_size": 10.0,
    "problems": [
     "heading missing: 2 综合权重计算方法",
@@ -502,6 +505,7 @@
     "3.1"
    ],
    "unnumbered_headings": 0,
+   "english_title_sections": 0,
    "figures": {
     "expected": null,
     "found": 8,
@@ -518,10 +522,10 @@
    },
    "references": {
     "expected": null,
-    "found": 40,
+    "found": 28,
     "section": true
    },
-   "paragraphs": 93,
+   "paragraphs": 92,
    "wide_on_two_column_page": 0,
    "open_end": 22,
    "starts_with_continuation": 0,
@@ -534,24 +538,22 @@
   },
   {
    "id": "cje-20260717",
-   "seconds": 2.2,
+   "seconds": 1.2,
    "extractor": "pdftotext -bbox-layout",
-   "blocks": 193,
+   "blocks": 190,
    "body_size": 8.5,
    "problems": [
     "heading number missing from the sequence: 1",
     "heading number missing from the sequence: 1.1",
-    "heading number missing from the sequence: 2.2",
-    "unnumbered heading in a numbered paper: KEY WORDS lithium-ion battery; optical frequency d",
     "unnumbered heading in a numbered paper: 稿版出",
     "unnumbered heading in a numbered paper: 1）电化学数据分段与 SOC 计算件"
    ],
    "sequence_gaps": [
     "1",
-    "1.1",
-    "2.2"
+    "1.1"
    ],
-   "unnumbered_headings": 3,
+   "unnumbered_headings": 2,
+   "english_title_sections": 0,
    "figures": {
     "expected": null,
     "found": 12,
@@ -568,12 +570,12 @@
    },
    "references": {
     "expected": null,
-    "found": 43,
+    "found": 29,
     "section": true
    },
-   "paragraphs": 80,
+   "paragraphs": 70,
    "wide_on_two_column_page": 0,
-   "open_end": 16,
+   "open_end": 12,
    "starts_with_continuation": 0,
    "undecodable_blocks": 0,
    "abstract": true,
@@ -582,22 +584,21 @@
   },
   {
    "id": "aps-20260683",
-   "seconds": 2.3,
+   "seconds": 1.3,
    "extractor": "pdftotext -bbox-layout",
-   "blocks": 174,
+   "blocks": 189,
    "body_size": 10.0,
    "problems": [
-    "heading extra: INSTRUMENTATION AND MEASUREMENT • COVER ARTICLE",
-    "paragraph wider than a column on a two-column page: B161 p11 Development of the high-temper",
-    "paragraph wider than a column on a two-column page: B168 p11 Precision spectroscopy of high"
+    "paragraph wider than a column on a two-column page: B183 p11 Precision spectroscopy of high"
    ],
    "headings": {
     "expected": 13,
     "found": 13,
-    "extra": 1
+    "extra": 0
    },
    "sequence_gaps": [],
-   "unnumbered_headings": 1,
+   "unnumbered_headings": 0,
+   "english_title_sections": 1,
    "figures": {
     "expected": null,
     "found": 8,
@@ -614,12 +615,12 @@
    },
    "references": {
     "expected": null,
-    "found": 44,
+    "found": 61,
     "section": true
    },
-   "paragraphs": 59,
-   "wide_on_two_column_page": 2,
-   "open_end": 4,
+   "paragraphs": 57,
+   "wide_on_two_column_page": 1,
+   "open_end": 3,
    "starts_with_continuation": 0,
    "undecodable_blocks": 0,
    "abstract": true,
@@ -628,9 +629,9 @@
   },
   {
    "id": "aps-20260829",
-   "seconds": 2.4,
+   "seconds": 1.3,
    "extractor": "pdftotext -bbox-layout",
-   "blocks": 204,
+   "blocks": 216,
    "body_size": 10.0,
    "problems": [],
    "headings": {
@@ -640,6 +641,7 @@
    },
    "sequence_gaps": [],
    "unnumbered_headings": 0,
+   "english_title_sections": 1,
    "figures": {
     "expected": null,
     "found": 8,
@@ -656,12 +658,12 @@
    },
    "references": {
     "expected": null,
-    "found": 56,
+    "found": 69,
     "section": true
    },
    "paragraphs": 74,
    "wide_on_two_column_page": 0,
-   "open_end": 16,
+   "open_end": 17,
    "starts_with_continuation": 0,
    "undecodable_blocks": 0,
    "abstract": true,
@@ -670,14 +672,14 @@
   },
   {
    "id": "crad-202660306",
-   "seconds": 2.9,
+   "seconds": 1.6,
    "extractor": "pdftotext -bbox-layout",
-   "blocks": 316,
+   "blocks": 288,
    "body_size": 9.0,
    "problems": [
     "heading missing: 作者贡献声明",
-    "paragraph wider than a column on a two-column page: B133 p7 CASA（本文）标准差 88.81±0.214/- 87.2",
-    "paragraph wider than a column on a two-column page: B134 p7 注：“/”左侧表示将中性样本归为积极，右侧表示将中性样本删除"
+    "paragraph wider than a column on a two-column page: B127 p7 CASA（本文）标准差 88.81±0.214/- 87.2",
+    "paragraph wider than a column on a two-column page: B128 p7 注：“/”左侧表示将中性样本归为积极，右侧表示将中性样本删除"
    ],
    "headings": {
     "expected": 27,
@@ -686,6 +688,7 @@
    },
    "sequence_gaps": [],
    "unnumbered_headings": 0,
+   "english_title_sections": 0,
    "figures": {
     "expected": null,
     "found": 8,
@@ -702,10 +705,10 @@
    },
    "references": {
     "expected": null,
-    "found": 67,
+    "found": 43,
     "section": true
    },
-   "paragraphs": 122,
+   "paragraphs": 104,
    "wide_on_two_column_page": 2,
    "open_end": 13,
    "starts_with_continuation": 0,

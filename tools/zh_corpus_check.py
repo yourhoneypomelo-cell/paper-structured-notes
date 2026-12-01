@@ -151,8 +151,10 @@ def measure(paper, index, seconds):
     if paper.get("headings"):
         expected = [key(text) for _, text in paper["headings"]]
         missing = [text for (_, text), k in zip(paper["headings"], expected) if k not in found_keys]
+        # (the English title printed after the reference list heads the section of the English abstract:
+        # the bookmarks do not list it, and it is counted on its own below)
         extra = [b["text"] for b in headings if key(b["text"]) not in expected
-                 and key(re.sub(u"^[\\d.．\\s]+", "", b["text"])) not in KNOWN]
+                 and key(re.sub(u"^[\\d.．\\s]+", "", b["text"])) not in KNOWN and kind_of(b) != "abstract"]
         out["headings"] = {"expected": len(expected), "found": len(expected) - len(missing), "extra": len(extra)}
         for text in missing:
             say("heading missing: %s" % text[:50])
@@ -165,6 +167,7 @@ def measure(paper, index, seconds):
                   and key(b["text"]) not in KNOWN and kind_of(b) not in ("front", "references", "back", "abstract")]
     out["sequence_gaps"] = gaps
     out["unnumbered_headings"] = len(unnumbered)
+    out["english_title_sections"] = len([b for b in headings if kind_of(b) == "abstract" and key(b["text"]) not in KNOWN])
     if not paper.get("headings"):
         for number in gaps:
             say("heading number missing from the sequence: %s" % number)
@@ -297,6 +300,7 @@ def main():
         "headings_extra": sum(h["extra"] for h in scored("headings")),
         "sequence_gaps": total("sequence_gaps"),
         "unnumbered_headings": total("unnumbered_headings"),
+        "english_title_sections": total("english_title_sections"),
         "figures_found": "%d/%d" % (sum(f["found"] for f in scored("figures")), sum(f["expected"] for f in scored("figures"))),
         "tables_found": "%d/%d" % (sum(f["found"] for f in scored("tables")), sum(f["expected"] for f in scored("tables"))),
         "labels_missing_all": sum(len(r[n]["missing"]) for r in good for n in ("figures", "tables")),

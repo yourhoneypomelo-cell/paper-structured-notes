@@ -5,12 +5,34 @@ not only text against text, cover what the evaluation exercises as far as that c
 and state plainly what could not be checked. Owner of these facts: this file. The changes the review led to
 are task T17, version 1.1.0 of the Skill.
 A second review on 2026-12-01 (task T18, version 1.2.0) added two independent page judges and a corpus of
-mainland Chinese journal papers. Its results are in the last three sections; the sections before them
-describe the first review and its numbers are those of version 1.1.0.
+mainland Chinese journal papers. Its results are in the three sections that begin with "Second review"; the
+sections before them describe the first review and its numbers are those of version 1.1.0.
+A third review on 2026-12-01 (task T19, version 1.3.0) had three independent judges read pages of those
+Chinese journal papers against the index. Its results are in the last section.
 Codes such as R10, T17 and D25 name requirements, tasks and decisions in the working records of the project;
 those records and the scratch folder `.tmp/` are not part of the public repository.
 
 ## Verdict
+
+Third review, 2026-12-01:
+
+- The second review had measured version 1.2.0 on the Chinese journal papers by program, against facts of
+  the publishers. Nobody had read those pages. Three judges who saw only page images and block texts then
+  read 61 pages of the 15 papers: 334 findings, 59 of them serious, on 61 of 61 pages. Not one page was
+  clean. What the program counts (labels, headings of the bookmarks, captions, reference sections) was
+  largely right; what it does not count was not: formulas, Greek letters, raised runs, row groups of tables,
+  the entries of the reference list one by one.
+- Version 1.3.0 repairs what rules can repair. A second pass of the same judges on the same pages: 65
+  findings gone, 246 still there, 20 changed, 3 worse, 11 new (3 made by the changes, 8 missed in
+  the first pass). Left: 280, of them 43 serious; 2 clean pages of 61.
+- The 3 findings that got worse and the 3 that the changes made were repaired afterwards and are held
+  by tests that fail on the state the judges saw. No third pass of the judges has measured that repair.
+- Of the 43 serious findings left, 27 are display formulas: fractions, roots and sums arrive as one row
+  of symbols, and of 106 display formulas on these pages 14 can be read from their blocks. The rest:
+  a table set sideways whose cells wrap, a table across the page cut at the gutter, formulas and sub-captions
+  set across both columns, symbols of inline formulas out of place, labels of figures in a font that
+  cannot be decoded. None of these is repaired; they are stated as limits in `submission/README.md`.
+- As before, no run on DeepSeek Harness exists, and the judges read the index, not notes.
 
 Second review, 2026-12-01:
 
@@ -250,3 +272,126 @@ tests, 39 fail before; the other two guard a new rule against a false positive),
 | With `pdftotext`: Chinese words give a mixed line its size; a line too tall for its letters takes its size from its width; the title the file declares decides between candidates; short cells of a turned page are turned with it | 220 body lines as headings, no title right |
 | The warning `anchor_unsupported` and the line `support:` in `check` | A statement without numbers could cite any block |
 
+## Third review: three judges on pages of the Chinese journal papers
+
+What was done. For each of the 15 papers of `tools/zh_corpus.json` four or five pages were taken by a fixed
+rule: the first page with text, the page where the reference list starts, two pages between them drawn with a
+generator seeded by the paper's name, and the page set sideways where there is one. That gave 61 pages of
+199. For each page a judge got the rendered page with the blocks of the index drawn on it and a listing of
+those blocks with type, label, section and full text (PyMuPDF text). A judge is a model run as a helper
+without access to the code, the tests, the reports or the other judges; it was told that the picture is the
+truth and the text layer is not. Each judge wrote a table of findings with page, block, category, what the
+page shows, what the program has, severity and a cause name. Reports: `docs/reports/page-judges/Z1.md`,
+`Z2.md`, `Z3.md` (first pass, version 1.2.0) and `Z1-round2.md`, `Z2-round2.md`, `Z3-round2.md` (second pass,
+after the changes; the same judges, who also looked for anything new).
+
+First pass, version 1.2.0:
+
+| Judge and papers | Pages | Findings | High | Medium | Low | Clean pages |
+| --- | --- | --- | --- | --- | --- | --- |
+| Z1: five papers of 化工学报 | 21 | 89 | 10 | 44 | 35 | 0 |
+| Z2: one paper of 化工学报, four of 北京化工大学学报 | 20 | 139 | 28 | 48 | 63 | 0 |
+| Z3: two papers each of 工程科学学报 and 物理学报, one of 计算机研究与发展 | 20 | 106 | 21 | 31 | 54 | 0 |
+| All | 61 | 334 | 59 | 123 | 152 | 0 |
+
+Second pass, after the changes:
+
+| Judge | Gone | Still there | Changed | Worse | New (made by the changes, missed before) | Left | High | Medium | Low | Clean pages |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Z1 | 19 | 65 | 5 | 0 | 2 (1, 1) | 72 | 8 | 28 | 36 | 1 |
+| Z2 | 25 | 98 | 14 | 2 | 4 (0, 4) | 118 | 21 | 37 | 60 | 0 |
+| Z3 | 21 | 83 | 1 | 1 | 5 (2, 3) | 90 | 14 | 25 | 51 | 1 |
+| All | 65 | 246 | 20 | 3 | 11 (3, 8) | 280 | 43 | 90 | 147 | 2 |
+
+By category, first pass and what is left after the second (high, medium, low, all):
+
+| Category | High | Medium | Low | All | Left: high | Medium | Low | All |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a reading order | 4 | 3 | 0 | 7 | 1 | 3 | 0 | 4 |
+| b lost or wrongly kept text | 1 | 0 | 16 | 17 | 1 | 0 | 13 | 14 |
+| c headings and sections | 3 | 2 | 8 | 13 | 0 | 2 | 8 | 10 |
+| d paragraph integrity | 2 | 28 | 0 | 30 | 2 | 24 | 0 | 26 |
+| e captions | 0 | 2 | 3 | 5 | 0 | 2 | 3 | 5 |
+| f tables | 8 | 5 | 4 | 17 | 5 | 2 | 3 | 10 |
+| g formulas | 30 | 29 | 1 | 60 | 27 | 29 | 0 | 56 |
+| h text inside figures | 2 | 11 | 7 | 20 | 2 | 10 | 8 | 20 |
+| i footnotes and references | 0 | 22 | 10 | 32 | 0 | 6 | 10 | 16 |
+| j text fidelity | 9 | 13 | 94 | 116 | 5 | 4 | 93 | 102 |
+| k front matter of the first page | 0 | 8 | 9 | 17 | 0 | 8 | 9 | 17 |
+| All | 59 | 123 | 152 | 334 | 43 | 90 | 147 | 280 |
+
+What the judges found right on these pages in the first pass, by their counts: the order of the columns on
+all two-column pages, 68 of 70 headings with their level, all 52 captions with the right label, and every
+value of the 396 table cells that two of the judges compared one by one. What was wrong is around that:
+the rows a value belongs to, the entries of a list, the symbols.
+
+Changes of version 1.3.0, each with the finding it came from and a test that fails on version 1.2.0
+(`tests/test_zh_page_truth.py`, 42 tests: 40 fail on 1.2.0, 2 hold behaviour that must not change):
+
+| Finding of the judges | Rule now |
+| --- | --- |
+| 111 of 266 reference entries were one block; the others shared a block or were cut ('Lett. 109 180801 [9] Safronova ...'); one entry held lines of the next page; two short entries were a table | After the heading of the list, a row that starts with '[n]' starts entry n when n takes part in the longest run of such numbers that never falls. The rows between two numbers are one entry, across columns and pages. Second pass: 266 of 266 |
+| After the last entry the English title, authors, abstract and keywords were typed as references (北京化工大学学报, 物理学报) | The abstract is known by its label; the title above it, in larger type than the entries, heads a section of its own |
+| dσ/dΩ read 'ds/dW', α read 'a', with nothing to show it (font EuclidSymbol) | Letters of Symbol-family fonts are read by the Symbol encoding. The two forms of phi are written as the page shows them (checked on four crops) |
+| 'cm -1', 'OH -', 'm/s 2': units and charges without their raised part (化工学报, 10 pages of one judge) | A small run 0.33 of the type size or more above the baseline is marked '^', also where the file does not flag it and where it opens the next piece of its row |
+| Braces and brackets over several rows read 'ì ï í ï î'; the bars of a norm read as nothing | The top piece is written as the bracket; the other pieces stay on their rows while the page is laid out and leave the finished text |
+| Labels of charts in a font named after a character map read "'&&%" and became formula blocks | Such a font is known by its name and by a tenth of its characters being unreadable; all fonts named this way are then left out for the whole paper and counted |
+| Text writes '31. 6%', tables write '31.6': nothing was closed up, and a line starting '10. 3%' became item 10 of a list (8 of 8 such lines) | Lines that hold Chinese are counted on their own; a number at the start of a line inside a sentence is no list item |
+| Bold heading '2.3 硫化锌(ZnS)' was a list item; 2.1 and 2.2 had run into their paragraphs | A bold numbered row that ends with a bracket is a heading; the number of a bold sub-section row may run ahead of the last one seen |
+| '1.3.1 物质传输模型' and the sentence after it were one heading; 1.3.2 and 1.3.3 stood inside paragraphs | The reader keeps where a gap of one character stands in a row; the row is cut there when what stands before it is the number and title of a sub-section |
+| A sub-section heading on the last row of a page ran into the paragraph before it; a body line beside a large sign, and a row of a formula, were headings | The last row of a column is a heading when it reads as the number and title of a sub-section; larger type counts when the widest piece of the row is set in it; a numbered row whose title has no word is no heading |
+| 'A组分' beside four rows stood alone between its second and third row, 'B组分' on its middle row: rows read under the wrong group (7 of 10 tables of one judge) | A label centred over its row group goes to the first row of the group, when the table is known to be laid out this way (seen again on crops of two pages) |
+| The running header of one journal and its page numbers stood as paragraphs on every inner page | A header below the margin band is removed when it stands at one height on three tenths of the pages; a page number is removed beside such a header, or when half of the pages have one at one height |
+| 'CSTR: ...' stood in the middle of a sentence that runs from the left column into the right one | A row with a piece on each side of the gutter, right under the full-width text and well above both columns, is the last row of that text |
+
+Measured by program, version 1.2.0 to 1.3.0 (PyMuPDF): entries that are one whole block in the 20 numbered
+reference lists of the review papers, 493 of 801 to 801 of 801; on the six papers whose publisher states the
+number of references, 228 of 243 to 243 of 243; headings of the bookmarks 68 of 69 both; headings the
+bookmarks do not have 1 to 0; headings without a number in numbered papers 2 to 0; six English titles now
+head the section of the English abstract; paragraphs that end open 130 of 911 to 127 of 909. The corpus of
+21 English papers gives the same numbers as before with all five extractors, and the paragraph counts of the
+31 review files moved by one (`docs/reports/zh-corpus-pymupdf.json`, `zh-corpus-pdftotext.json`).
+
+What the second pass showed the changes had made worse, and what was done:
+
+| Second pass | Repair |
+| --- | --- |
+| Cell bars inside Eq. (20) of one paper: with the bracket pieces gone, the rows of the formula looked like a table | The text of a formula that was first laid out as a table is its running text; bracket pieces stay on their rows during layout |
+| 'Δ^2' where the page has Δ to the power 1/2: the lower half of the small fraction was marked as raised | Raised means 0.33 of the type size above the baseline or more; the lower half of such a fraction stands 0.25 to 0.3 above it (measured over the 15 papers) |
+| Three paragraphs '9' on a page whose chart has three labels in an undecodable font | Fonts of one drawing are judged over the whole paper |
+| Formulas (6) and (7) and the sentence between them became a table, formula (8) three blocks | As for Eq. (20): the pieces of tall brackets keep the rows of a formula recognisable |
+| Keywords and the DOI line became one paragraph | 'DOI:', 'CSTR:', '中图分类号:' and the editor's line start a line of their own |
+
+These five repairs, and the row of one more first page where the keywords end before the gutter, are held
+by seven tests that fail on the state the judges saw in the second pass. They were checked on the pages
+by program and by reading the blocks; the judges did not read a third time.
+
+Still open after the third review, by what it costs a writer of notes:
+
+- Display formulas. Fractions, roots, sums, limits and tall brackets arrive as a row of symbols in the
+  order of the printed rows; a formula with a fraction cannot be restated from its block. On pages with
+  many formulas the sentences between them can end up inside formula blocks or in blocks typed as table.
+  27 of the 43 serious findings left. No rule here repairs this; a model that reads formulas from page
+  images would.
+- Symbols inside sentences. Indices and symbols of inline formulas can stand a few characters from their
+  place, so that a definition reads as that of the neighbouring symbol.
+- Tables. A table set sideways whose cells wrap over several lines: the wrapped lines are rows of their
+  own. A table set across both columns of a two-column page can be cut at the gutter, the right half
+  without its row names. A group label on the middle row of a table whose groups all have an odd number
+  of rows and whose cells are not numbers stays where it is.
+- Items set across both columns (a formula, a row of sub-captions) are cut at the gutter.
+- Text inside figures: labels in fonts without a character map are lost; ticks and legends of vector
+  charts can be typed as table or paragraph.
+- First pages: several footnotes are one block; an affiliation can be cut from its post code; the name of
+  the journal from the page header stays as a first paragraph.
+- Subscripts are plain characters; a word broken at a line end can keep a blank or lose its hyphen.
+
+Limits of this review:
+
+- The judges are models. Each saw 20 or 21 pages; both passes of a set were read by the same judge, so the
+  second pass is not an independent check of the first.
+- 61 of 199 pages were read, with PyMuPDF text only. The other extractors were measured by program only.
+- The changes were written against these 61 pages. How version 1.3.0 does on the other pages of these
+  papers and on other journals was not read by anybody.
+- The judges read the index. Whether notes written from it are right was not judged, and no run on
+  DeepSeek Harness exists.
