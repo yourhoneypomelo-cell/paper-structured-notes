@@ -413,6 +413,13 @@ def test_pace_is_measured_from_the_steps_done(zh_case, handed):
     assert "UNIT u01 OK" in out and u"时间不够再做一步" in out and u"第 2/" not in out, out[:500]
 
 
+def test_one_prepare_call_stays_inside_the_foreground_time_of_a_harness():
+    """DeepSeek Harness moves a command to a background job after 60 seconds (headless profile, read in the
+    composed configuration) or 120 (the default of its bash tool): the reading stops well before."""
+    args = anchornote.build_parser().parse_args(["prepare"])
+    assert args.time_budget <= 45
+
+
 # ----------------------------------------------------------------------------- the end of a run
 
 def test_finalize_ends_with_a_report_to_copy_and_step_then_says_to_stop(zh_case, handed):

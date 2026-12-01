@@ -1526,7 +1526,10 @@ def build_parser():
     p.add_argument("--password", help="password of an encrypted PDF")
     p.add_argument("--no-ocr", action="store_true", help="do not run OCR on pages without text")
     p.add_argument("--resume", action="store_true", help="continue OCR that an earlier prepare did not finish")
-    p.add_argument("--time-budget", type=float, default=50.0, help="seconds this command may use (default 50)")
+    # (a harness gives one foreground command a fixed time, 60 seconds in the headless profile of DeepSeek
+    # Harness 0.2.2 and 120 by the default of its bash tool, and then moves it to a background job; the
+    # reading stops well before that and goes on at the next call)
+    p.add_argument("--time-budget", type=float, default=40.0, help="seconds this command may use (default 40)")
     p.add_argument("--manual", action="store_true", help="print the guidance for a hand-written draft.json instead of the guided steps")
     p.set_defaults(func=cmd_prepare)
 

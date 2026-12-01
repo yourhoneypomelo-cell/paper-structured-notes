@@ -75,7 +75,14 @@ def write_patch(path, skills_root, provider=None):
     `provider` is a dict with provider, base_url, api, key_env and model. The patch names the
     environment variable of the key, never its value.
     """
-    lines = ["- id: skill-filesystem", "  config:", "    includeDefaultRoots: false", "    watch: false"]
+    lines = []
+    if os.name == "nt":
+        # The contest container is Linux and offers a bash tool. On Windows the harness also mounts a
+        # PowerShell tool; it is switched off here so that a run uses the shell the contest uses.
+        # (the harness switches its bash plugins off on win32 and its PowerShell plugins on)
+        lines += ["- id: bash-sandbox", "  disabled: false", "- id: tool-bash", "  disabled: false",
+                  "- id: pwsh-sandbox", "  disabled: true", "- id: tool-pwsh", "  disabled: true"]
+    lines += ["- id: skill-filesystem", "  config:", "    includeDefaultRoots: false", "    watch: false"]
     if skills_root:
         lines += ["    customSkillDirs:", "      - '%s'" % skills_root.replace("\\", "/")]
     else:
@@ -137,6 +144,30 @@ def summarize_events(path):
     except OSError:
         pass
     return stats
+
+
+def posix_shell_path(run_dir):
+    """PATH for a run on Windows: Git Bash before the WSL launcher, and a python3 that runs this Python.
+
+    The harness runs `bash -c <command>`. On a Windows machine without a WSL distribution the first
+    bash on PATH is the WSL launcher, which fails; Git for Windows brings a real bash. The Skill's
+    commands call python3, which Windows does not have under that name. Returns the PATH, or None when
+    no Git Bash is found (the run then uses whatever bash the machine has).
+    """
+    if os.name != "nt":
+        return None
+    for folder in (r"C:\Program Files\Git\bin", r"C:\Program Files (x86)\Git\bin",
+                   os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Git", "bin")):
+        if os.path.isfile(os.path.join(folder, "bash.exe")):
+            shim = os.path.join(run_dir, "bin")
+            os.makedirs(shim, exist_ok=True)
+            python = sys.executable.replace("\\", "/")
+            with open(os.path.join(shim, "python3"), "w", encoding="utf-8", newline="\n") as fh:
+                fh.write('#!/bin/sh\nexec "%s" "$@"\n' % python)
+            with open(os.path.join(shim, "python3.cmd"), "w", encoding="utf-8", newline="\r\n") as fh:
+                fh.write('@"%s" %%*\n' % sys.executable)
+            return os.pathsep.join([shim, folder, os.environ.get("PATH", "")])
+    return None
 
 
 def check_config(dsh, provider):
@@ -244,6 +275,11 @@ def main():
            "--approval-policy", "never", "-"]
     env = dict(os.environ)
     env["DSH_PERMISSION_MODE"] = args.permission_mode
+    shell_path = posix_shell_path(run_dir)
+    if shell_path:
+        env["PATH"] = shell_path
+    env["PYTHONDONTWRITEBYTECODE"] = "1"    # the Skill folder of a run stays text only
+    env["PYTHONIOENCODING"] = "utf-8"
     # DSH calls the Messages API at <DEEPSEEK_BASE_URL>/messages. A machine-wide value that points at the
     # plain API root (set for other tools) gives HTTP 404, so the subprocess gets the Messages root.
     base = env.get("DEEPSEEK_BASE_URL", "").rstrip("/")
@@ -286,6 +322,7 @@ def main():
         "provider": provider["provider"] if provider else "profile default",
         "base_url": provider["base_url"] if provider else None,
         "key_env": provider["key_env"] if provider else None,
+        "shell": "Git Bash first on PATH, python3 shim" if shell_path else "bash of the machine",
     }
     with open(os.path.join(run_dir, "run.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(summary, fh, ensure_ascii=False, indent=2)

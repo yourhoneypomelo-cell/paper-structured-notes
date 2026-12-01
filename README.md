@@ -1,6 +1,6 @@
 # AnchorNote：带锚点的论文结构化笔记 Skill
 
-`paper-structured-notes`（产品名 AnchorNote，当前 1.4.0）是一个 Agent Skill：把一篇论文整理成与原文章节对齐、字段齐备、
+`paper-structured-notes`（产品名 AnchorNote，当前 1.4.1）是一个 Agent Skill：把一篇论文整理成与原文章节对齐、字段齐备、
 每条都能回到原文的结构化笔记，并写出案例合同要求的 `result.json`。
 它为 Bohrium Playground 赛题“阅读10｜文献总结与结构化笔记”而写，也可以装进其他支持 Skill 的 Agent 单独使用。
 
@@ -83,9 +83,11 @@ python submission/scripts/anchornote.py prepare \
 
 没有做到的，直说：
 
-- 还没有在官方 DeepSeek Harness 上测过有无 Skill 的差别，也还没有用弱模型跑过 1.4.0 的分步流程。四次试跑用的是另一个模型充当代理，
+- 还没有在官方 DeepSeek Harness 上测过有无 Skill 的差别，也还没有用弱模型跑过分步流程。四次试跑用的是另一个模型充当代理，
   只能说明流程走得通、哪里让代理为难，不能说明得分。`bench/` 里的脚本用来补这次测量。分步流程里已经验证的是程序这一侧：
-  打印出的命令在 POSIX shell 里原样可运行，中途在任何一步停下都留有完整结果。
+  用一个不含语言模型、只会照输出最后给出的命令去做的脚本（`bench/mock_model.py`）在 DeepSeek Harness 0.2.2 里跑了三个自拟案例，
+  14 到 16 次请求走完全程、工具调用零错误、结果状态为成功；让它原样交回、什么都不交、做三步就停，结果都完整并如实标为部分完成。
+  这只说明打印出的指令能被机械地照做，不说明弱模型会照做。
 - 程序核对的是位置、引文和数值，不判断转述是否忠实于原意。这一条和其他限制列在
   [`submission/README.md`](submission/README.md) 的“适用范围与限制”里。
 - 公式的文字层会丢掉分式和根号：一条“逐字”的公式引文可能与页面上的公式不一样，而每项校验都通过。
