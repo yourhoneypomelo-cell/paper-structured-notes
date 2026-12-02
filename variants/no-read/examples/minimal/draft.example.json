@@ -1,0 +1,104 @@
+{
+  "_how_to": "示例草稿，对应 examples/minimal/input 的虚构短文；仅演示格式，不是正式案例的答案。",
+  "contract": {
+    "summary": "研究搅拌速度对模型酯化反应产率的影响：搅拌速度从 200 rpm 提高到 600 rpm，产率从 61.0% 升至 84.5% [@B005.2]；超过 600 rpm 后产率不再提高 [@B005.3]。",
+    "section_notes": "@notes.sections",
+    "paper_card": "@notes.card",
+    "knowledge_points": "@notes.knowledge_points",
+    "funding": "",
+    "evidence": "@evidence",
+    "uncertainty": "@uncertainty",
+    "status": "@status"
+  },
+  "notes": {
+    "card": {
+      "research_question": "搅拌速度达到多少时，产率不再受传质限制 [@B007.3]",
+      "data_materials": "250 mL 间歇反应器中的模型酯化反应，每个条件重复三次 [@B009.1][@B009.4]",
+      "methods": "在 200、400、600、800 rpm 四个搅拌速度下比较产率 [@B009.3]",
+      "key_conditions": "80 °C 反应 120 min [@B009.1]；酸醇摩尔比 1:3，催化剂用量 2.0 wt% [@B009.2]",
+      "main_findings": [
+        "产率从 200 rpm 时的 61.0% 升至 600 rpm 时的 84.5% [@B011.2]",
+        "800 rpm 时产率为 84.9%，与 600 rpm 的差别在 1.2 个百分点的实验误差之内 [@B011.3]"
+      ],
+      "conclusions": "对该模型酯化反应，600 rpm 的搅拌速度已经足够，继续加快没有额外收益 [@B017]",
+      "limitations": [
+        "【作者自述】只用了一种反应器尺寸，放大后阈值可能不同 [@B015.2]"
+      ],
+      "preconditions": [
+        "结论在文中所述的温度和催化剂用量下成立 [@B015.3]"
+      ]
+    },
+    "sections": [
+      {
+        "sec": "S3",
+        "role": "提出问题",
+        "summary": "两相混合不良时传质可能限制液相酯化速率，已有报道对搅拌是否重要说法不一。",
+        "points": [
+          "两相混合不良时，传质会限制液相酯化的速率 [@B007.1]",
+          "本文要回答产率在哪个搅拌速度下不再依赖传质 [@B007.3]"
+        ],
+        "link": "引出第 2 节按搅拌速度分组的实验设计"
+      },
+      {
+        "sec": "S4",
+        "role": "方法",
+        "summary": "给出反应器、温度、时间、配比、催化剂用量和四个搅拌速度。",
+        "points": [
+          "250 mL 间歇反应器，80 °C，120 min [@B009.1]",
+          "搅拌速度取 200、400、600、800 rpm [@B009.3]"
+        ],
+        "link": "这些条件是第 3 节结果成立的前提"
+      },
+      {
+        "sec": "S5",
+        "role": "结果",
+        "summary": "产率随搅拌速度升高，到 600 rpm 后趋于平台。",
+        "points": [
+          "400 rpm 时产率为 75.3% [@B013.3]",
+          "600 rpm 时为 84.5%，800 rpm 时为 84.9% [@B013.4][@B013.5]"
+        ],
+        "link": "平台现象交给第 4 节解释"
+      },
+      {
+        "sec": "S6",
+        "role": "讨论",
+        "summary": "把 600 rpm 以上的平台解释为不再受传质限制，并说明局限。",
+        "points": [
+          "600 rpm 以上出现平台，说明反应不再受传质限制 [@B015.1]"
+        ],
+        "link": "由此得到第 5 节的结论"
+      },
+      {
+        "sec": "S7",
+        "role": "结论",
+        "summary": "600 rpm 已足够。",
+        "points": [
+          "600 rpm 的搅拌速度已足够，更快没有进一步收益 [@B017]"
+        ],
+        "link": "回应引言提出的问题"
+      }
+    ],
+    "knowledge_points": [
+      {
+        "term": "液相酯化",
+        "aliases": ["LPE", "liquid-phase esterification"],
+        "type": "concept",
+        "statement": "两相混合不良时，其速率可能受传质限制 [@B007.1]"
+      },
+      {
+        "term": "传质限制的消失",
+        "aliases": ["mass transfer limitation"],
+        "type": "finding",
+        "statement": "搅拌速度高于 600 rpm 后产率出现平台，表明反应不再受传质限制 [@B015.1]"
+      }
+    ]
+  },
+  "missing": [
+    {
+      "field": "funding",
+      "kind": "not_reported",
+      "note": "全文没有资助或经费说明",
+      "searched": ["funding", "grant", "supported by"]
+    }
+  ]
+}

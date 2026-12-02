@@ -1,0 +1,50 @@
+{
+  "_how_to": "通用草稿模板。运行 prepare 后，工作目录里会生成按本案例合同字段和论文章节填好键名的 draft.template.json，优先用那一份。把本文件另存为 draft.json 后填写；_how_to 这个键会被忽略。",
+  "contract": {
+    "把这里的键换成 output_contract 的字段名": "你写的内容，事实性语句句末加锚点，例如 [@B012.2]",
+    "需要整包笔记的字段": "@notes",
+    "需要章节笔记的字段": "@notes.sections",
+    "需要论文卡片的字段": "@notes.card",
+    "需要知识点的字段": "@notes.knowledge_points",
+    "需要证据表的字段": "@evidence",
+    "需要状态的字段": "@status",
+    "原文没有答案的字段": ""
+  },
+  "notes": {
+    "card": {
+      "research_question": "论文要回答的问题 [@B###.#]",
+      "data_materials": "数据、材料、样本及规模 [@B###.#]",
+      "methods": "做法 [@B###.#]",
+      "key_conditions": "关键参数、设置、适用条件 [@B###.#]",
+      "main_findings": ["一条发现，数值照抄原文 [@B###.#]"],
+      "conclusions": "作者的最终主张 [@B###.#]",
+      "limitations": ["【作者自述】…… [@B###.#]", "【读者推断】…… [@B###.#]"],
+      "preconditions": ["结论成立的前提 [@B###.#]"]
+    },
+    "sections": [
+      {
+        "sec": "S3",
+        "role": "该节在论证中的作用",
+        "summary": "该节的一两句概括",
+        "points": ["要点，引用该节自己的块 [@B###.#]"],
+        "link": "与前后章节的承接关系"
+      }
+    ],
+    "knowledge_points": [
+      {
+        "term": "术语的规范名",
+        "aliases": ["缩写", "全称或同义写法"],
+        "type": "concept | method | variable | dataset | metric | finding | condition",
+        "statement": "定义或结论 [@B###.#]"
+      }
+    ]
+  },
+  "missing": [
+    {
+      "field": "原文没有答案的字段",
+      "kind": "not_reported | cannot_determine | conflict | material_missing",
+      "note": "一句话说明",
+      "searched": ["检索过的词", "another term"]
+    }
+  ]
+}
