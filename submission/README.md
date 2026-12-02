@@ -1,7 +1,7 @@
 # AnchorNote：带锚点的论文结构化笔记 Skill
 
 把一篇论文整理成与原文章节对齐、字段齐备、每条关键笔记都能回到原文位置的结构化笔记。
-产品名 AnchorNote，仓库名 `paper-structured-notes`，版本 1.4.2，面向玻尔 Playground「阅读10｜文献总结与结构化笔记」。
+产品名 AnchorNote，仓库名 `paper-structured-notes`，版本 1.5.0，面向玻尔 Playground「阅读10｜文献总结与结构化笔记」。
 `SKILL.md` 里的 `name` 是 `weekly-skill`：比赛把 Skill 装到 `/skills/weekly-skill`，而 Agent Skills 规范要求
 `name` 与所在目录同名。装到别处时，把目录也叫 `weekly-skill`，或把目录名和 `name` 一起改掉。
 
@@ -95,6 +95,7 @@ examples/minimal/            最小调用示例：输入、示例草稿、示意
 
 ```bash
 python3 scripts/anchornote.py prepare     # 读案例，建索引，写出一份完整的保底结果，给出步骤计划
+python3 scripts/anchornote.py show        # 先通读全文：重复运行到出现 END（长文改用 show --skim）
 python3 scripts/anchornote.py step        # 给出第 1 步：原文、写法、一条填好内容的命令
 python3 scripts/anchornote.py step <<'AN_END'
 要点：
@@ -106,7 +107,8 @@ python3 scripts/anchornote.py finalize    # 写 result.json 与笔记文件，�
 ```
 
 其他路径：`prepare --input DIR --work DIR --out DIR`，之后的命令带 `--work DIR` 即可，程序打印的下一条命令已经带好。
-步骤最多九个：至多六个章节步骤（相邻的小节合在一步里），然后是合同里要模型自己写的字段、论文卡片、知识点。
+步骤最多九个：至多六个章节步骤（相邻的小节合在一步里），然后是合同里要模型自己写的字段、论文卡片（含“存疑与冲突”“未交代”两项）、知识点。
+时间不够时，合同字段、论文卡片和（合同要术语时）知识点先做。`result.json` 只由程序写；想改哪部分，重新交那一步再运行 `finalize`。
 
 | 命令 | 作用 | 常用参数 |
 | --- | --- | --- |
@@ -247,7 +249,8 @@ python3 scripts/an_faults.py              # 错误注入基准：打印每类错
 
 | 项 | 内容 |
 | --- | --- |
-| 版本 | 1.4.2，2026-12-01 |
+| 版本 | 1.5.0，2026-12-02 |
+| 1.5.0 的变化 | 按 DeepSeek Harness 里五个模型（qwen3.8-27b、deepseek-v4.1-flash、gpt-6-luna、GLM-5.3 Flash、Ling 3.1 Flash）有无本 Skill 的盲评对照改的。流程：论文不太长时先用 `show` 通读全文再分步；每一步都提醒在全部做完并运行 `finalize` 之前不要只用文字回复；时间不够时合同字段、卡片和（合同要术语时）术语先做；`result.json` 只由程序写。内容：每节 3 到 6 条要点、长节和结果节可到 10 条，术语 10 到 15 条；附录、只有表格或图的附录、复现性与伦理等声明节进入笔记（不算必需）；父节没有自己的正文时只写结构性概括，要点归子节，不再重复；卡片多了“存疑与冲突”（原文前后不一致的数，写两处数值和差值）和“未交代”两项；公式写出能确认的形式并说明变量，读不全的不猜符号；表格展示到 2400 字符，按表注读差值方向。核对：字数上限按印出来的样子数（空格算），带锚点超限时成品去掉行内锚点、锚点留在证据表；重试后仍超限或仍有问题的字段逐句保留通过检查的句子；没写“概括”的节用第一条要点补；概述类字段覆盖说明里的每一项；证据表里公式块和表格行标 `verbatim=false` 并说明原因；`used_in` 用 result.json 里的字段名；检查自身的警告放进 `verification.warnings`，`uncertainty` 只记未报告、无法判断、冲突与推算值；`status_detail` 计入 `case_id`；`skill_report` 不再带本机路径。查找：`/input` 里没有论文时，按 `environment/resources.yaml` 和 `case.json` 点名的文件去 environment 下找。程序底稿：基金等字段搜脚注，局限线索词扩充，结论兜底不取局限句，术语去掉“即”“并采用”等前缀，概述只用完整句子 |
 | 1.4.0 的变化 | 分步流程成为默认：`prepare` 写出程序自选的完整保底草稿和步骤计划；新命令 `step` 一次带模型做一个单元（原文、写法、一条填好内容的命令），内容随命令经标准输入交回，当场检查并保存结果；`SKILL.md` 从 13.9 KB 减到 7 KB，只讲这一个循环，手写草稿的做法移到 `references/manual-draft.md`；`result.json` 里状态和核对计数紧跟 `case_id`，证据表排在合同字段的最后；`notes.md` 开头加一行核验摘要；`finalize` 末尾打印可直接汇报的 REPORT |
 | 1.4.2 的变化 | 论文卡片的四个核心字段（研究问题、方法、主要发现、结论）程序不再预填“未报告”，没有线索词时按章节位置给候选句；这四个字段被声明为未报告时状态为部分完成。英文论文的线索词补全（prepared、measured、were used 等）；讲前人工作的句子、关键词行不再当作本文的内容。任务要求英文笔记时，每一步的键名和冒号用英文 |
 | 1.4.1 的变化 | `prepare` 单次运行的默认时间预算从 50 秒降到 40 秒：DeepSeek Harness 的一条前台命令在 headless 配置下只有 60 秒，超时会被转入后台；读不完的页照旧在下一次 `prepare` 接着读 |

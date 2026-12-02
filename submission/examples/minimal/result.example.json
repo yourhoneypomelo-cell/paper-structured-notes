@@ -674,7 +674,7 @@
   ],
   "skill_report": {
     "skill": "weekly-skill",
-    "product": "AnchorNote 1.4.2",
+    "product": "AnchorNote 1.5.0",
     "anchor_format": "[E编号 页码 §章节 ¶段落 s句号]；E 编号对应 evidence 表，quote 为原文逐字引文",
     "evidence_field": "evidence",
     "environment": {

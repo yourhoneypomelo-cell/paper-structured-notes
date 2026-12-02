@@ -533,6 +533,41 @@ def test_finalize_says_result_json_is_the_program_s(make_case):
     assert u"不要自己改 result.json" in out, out[-600:]
 
 
+def test_a_paper_kept_under_environment_is_found_through_resources_yaml(make_case):
+    """Statement read again (T35): 'Resource entry point: environment/resources.yaml'; the Harbor rules keep an
+    Agent-visible paper at environment/reference/paper.pdf. The Skill looked under /input only."""
+    import glob
+    import shutil
+    case = make_case(paper=PAPER, paper_name="paper.md")
+    found = [p for p in glob.glob(os.path.join(case.input, "**", "paper.md"), recursive=True)]
+    assert found
+    root = os.path.dirname(os.path.abspath(case.input))
+    env = os.path.join(root, "environment")
+    os.makedirs(os.path.join(env, "reference"))
+    shutil.move(found[0], os.path.join(env, "reference", "paper.md"))
+    with io.open(os.path.join(env, "resources.yaml"), "w", encoding="utf-8") as handle:
+        handle.write(u"resources:\n  - name: paper\n    path: reference/paper.md\n    description: the paper of the case\n")
+    code, out = case.run("prepare")
+    assert code == 0, out[-600:]
+    text = u" ".join(b["text"] for b in case.index()["blocks"])
+    assert u"知识离心度" in text, out[-800:]
+    assert "resources.yaml" in out, out[-800:]
+
+
+def test_an_environment_file_case_json_does_not_name_is_not_taken(make_case):
+    """A case whose material is missing must say so, not take an example paper of the image."""
+    case = make_case(paper=PAPER, paper_name="paper.md")
+    import glob
+    for path in glob.glob(os.path.join(case.input, "**", "paper.md"), recursive=True):
+        os.remove(path)
+    env = os.path.join(os.path.dirname(os.path.abspath(case.input)), "environment", "examples")
+    os.makedirs(env)
+    with io.open(os.path.join(env, "example-paper.md"), "w", encoding="utf-8") as handle:
+        handle.write(PAPER)
+    code, out = case.run("prepare")
+    assert not [b for b in case.index()["blocks"] if u"知识离心度" in b["text"]], out[-600:]
+
+
 def test_an_appendix_with_content_is_planned_and_noted_but_not_required(make_case):
     """zh-novelty: appendices A to C held the group sizes; no unit showed them and coverage was 65%."""
     case = make_case(paper=PAPER, paper_name="paper.md")

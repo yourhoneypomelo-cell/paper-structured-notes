@@ -339,6 +339,57 @@ def _referenced_paths(obj, input_dir, files_by_name, path="", out=None, depth=0)
     return out
 
 
+def _environment_files(input_dir):
+    """Paper-like files that an environment/resources.yaml lists, or that an environment folder holds.
+
+    Looked for next to the input folder, in the working folder, under /app and at the root, in that order.
+    """
+    roots = []
+    for base in (input_dir, os.path.dirname(os.path.abspath(input_dir)), os.getcwd(), "/app", "/"):
+        base = os.path.abspath(base)
+        env = base if os.path.basename(base) == "environment" else os.path.join(base, "environment")
+        if os.path.isdir(env) and env not in roots:
+            roots.append(env)
+    for env in roots:
+        found = []
+        manifest = os.path.join(env, "resources.yaml")
+        if os.path.isfile(manifest):
+            with open(manifest, "r", encoding="utf-8", errors="replace") as handle:
+                for line in handle:
+                    match = re.match(r"^\s*(?:-\s*)?path\s*:\s*[\"']?([^\s#\"']+)", line)
+                    if not match:
+                        continue
+                    rel = match.group(1)
+                    rel = rel[len("environment/"):] if rel.startswith("environment/") else rel
+                    full = os.path.abspath(os.path.join(env, rel))
+                    if os.path.isfile(full) and _ext(full) in PAPER_EXT and _ext(full) not in ("json", "jsonl"):
+                        found.append((full, manifest))
+        if not found:
+            for path in _walk_files(env)[:400]:
+                if _ext(path) in PAPER_EXT and _ext(path) not in ("json", "jsonl"):
+                    found.append((os.path.abspath(path), env))      # taken only when case.json names it
+        if found:
+            return found
+    return []
+
+
+# a resource of the image that shows the interface is not the material of a case
+_EXAMPLE_HINT = re.compile(r"example|sample|demo|template|interface", re.I)
+
+
+def _strings_of(obj, depth=0):
+    """Every short string in case.json (file names a case may give for its paper)."""
+    if depth > 6:
+        return []
+    if isinstance(obj, dict):
+        return [s for value in obj.values() for s in _strings_of(value, depth + 1)]
+    if isinstance(obj, list):
+        return [s for value in obj[:200] for s in _strings_of(value, depth + 1)]
+    if isinstance(obj, str) and 0 < len(obj.strip()) < 300 and "\n" not in obj:
+        return [obj.strip()]
+    return []
+
+
 def discover_materials(case_obj, input_dir, explicit=None, max_index=6):
     """List the material files and choose which ones to index."""
     notes = []
@@ -363,6 +414,18 @@ def discover_materials(case_obj, input_dir, explicit=None, max_index=6):
         entries[apath] = None
     for path in referenced:
         entries.setdefault(path, None)
+    if not explicit and not any(_ext(p) in PAPER_EXT and _ext(p) not in ("json", "jsonl") for p in entries):
+        # the statement names environment/resources.yaml as the resource entry point: a paper case.json names
+        # may live there. Only a file case.json names is taken: an example paper of the image is not this case's
+        named = set(os.path.basename(t).lower() for t in _strings_of(case_obj)
+                    if _ext(t) in PAPER_EXT and _ext(t) not in ("json", "jsonl"))
+        for path, where in _environment_files(input_dir):
+            listed = where.endswith("resources.yaml") and not _EXAMPLE_HINT.search(path.replace(os.sep, "/"))
+            if os.path.basename(path).lower() not in named and not listed:
+                continue
+            entries.setdefault(path, None)
+            referenced.setdefault(path, "environment")
+            notes.append("paper found outside the input folder: %s (from %s)" % (path, where))
     if explicit:
         for path in explicit:
             apath = os.path.abspath(path)
