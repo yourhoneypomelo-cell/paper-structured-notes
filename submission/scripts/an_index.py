@@ -19,7 +19,7 @@ from an_formats import (BACK_HEADINGS, BRACKET_PIECE, KNOWN_HEADINGS, RAISED_RUN
 READABLE_TYPES = set(["title", "heading", "abstract", "para", "list", "caption", "table", "equation", "code",
                       "footnote", "figtext"])
 NOTE_TYPES = set(["abstract", "para", "list", "caption", "table", "equation", "footnote", "code", "figtext"])
-CLIP_IN_COPY = {"figtext": 260, "table": 1400, "code": 900, "equation": 220}
+CLIP_IN_COPY = {"figtext": 260, "table": 2400, "code": 900, "equation": 220}   # (results stand in tables: mace)
 _TERMINAL_END = re.compile(u"[.!?。！？:：;；”\"’')\\]）】]$")
 # a sentence end proper: a closing bracket or quote counts only after a full stop, a colon and the like
 _SENT_END = re.compile(u"[.!?。！？:：;；][\"'”’)\\]）】」』]*$")
@@ -3524,6 +3524,10 @@ def outline_text(index, max_sections=120):
     return "\n".join(out)
 
 
+_STATEMENT_TITLE = re.compile(u"reproduc|ethic|availab|limitation|broader impact|statement|code|data|"
+                              u"可复现|复现|伦理|数据|代码|局限|声明", re.I)
+
+
 def note_sections(index, large=9000, appendix=False):
     """Sections the note skeleton lists: every level-1 body section, plus level-2 children of large ones.
 
@@ -3539,6 +3543,10 @@ def note_sections(index, large=9000, appendix=False):
         if appendix and section["kind"] == "appendix" and section["level"] <= 1 and (
                 section.get("chars", 0) >= 60 or section["id"] in visual):
             extra.append(section)       # (an appendix of one figure holds a result too)
+            continue
+        if appendix and section["kind"] == "back" and section["level"] <= 1 and section.get("chars", 0) >= 60 \
+                and _STATEMENT_TITLE.search(section.get("title") or ""):
+            extra.append(section)       # reproducibility, ethics, data and code statements (mace §7, §8)
             continue
         if section["kind"] != "body":
             continue

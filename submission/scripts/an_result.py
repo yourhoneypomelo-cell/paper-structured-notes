@@ -135,6 +135,11 @@ def rendered_notes(draft, index, report):
         for key, value in item.items():
             if key not in ("sec", "title", "pages", "blocks"):
                 entry[key] = value
+        points = [p for p in entry.get("points") or [] if isinstance(p, str) and p.strip()]
+        if is_blank(entry.get("summary")) and points:
+            # a contract that asks each section for a gist gets one: the first point, without its locator
+            gist = re.sub(u"\\s*\\[(?:E\\d+|@B\\d+)[^\\]]*\\]", u"", points[0]).strip()
+            entry["summary"] = gist if len(gist) <= 160 else gist[:159].rstrip() + u"…"
         out_sections.append(entry)
     notes["sections"] = out_sections
     book = report["_book"]
@@ -273,8 +278,10 @@ def compute_status(case, index, draft, report, early=False):
     status["reasons"] = reasons
     status["parse"] = OrderedDict([("state", pstate), ("reason", preason)])
     # (required counts the contract fields besides case_id, which is written apart from them)
-    status["contract"] = OrderedDict([("case_id", "written" if case.get("case_id") else "missing"),
-                                      ("required", required), ("filled", coverage["filled"]),
+    # (case_id is counted with the contract fields, as a contract that lists it reads)
+    written = 1 if case.get("case_id") else 0
+    status["contract"] = OrderedDict([("case_id", "written" if written else "missing"),
+                                      ("required", required + 1), ("filled", coverage["filled"] + written),
                                       ("declared_missing", declared), ("unfilled", unfilled)])
     status["anchors"] = OrderedDict([
         ("references", stats.get("refs", 0)), ("resolved", stats.get("refs", 0) - stats.get("refs_bad", 0)),
@@ -447,14 +454,12 @@ def build_uncertainty(case, index, report, state_info):
     if report:
         for issue in report["errors"]:
             add("unverified", issue["message"], path=issue["path"])
+        # A number the note computed is something a reader of the result must know. The other warnings of
+        # the check speak of the check, not of the paper: they stay in verification (mace v8.1: a false
+        # 'direction' warning read as noise in uncertainty, which the contract keeps for gaps and conflicts).
         for issue in report["warnings"]:
-            if issue["code"] in ("number_derived", "searched_term_found", "cited_unread_block",
-                                 "anchor_reference_entry", "kp_duplicate", "contract_unanchored",
-                                 "direction_mismatch"):
+            if issue["code"] == "number_derived":
                 add("needs_review", issue["message"], path=issue["path"])
-        weak = sum(1 for e in report["_book"].entries.values() if e["selected_by"] == "auto_weak")
-        if weak:
-            add("needs_review", u"%d 条锚点只给了块号且找不到匹配句，引文取该块首句" % weak)
         share = report["reading"].get("share")
         if share is not None and share < 0.8:
             add("reading_coverage", u"可读块中只有 %d%% 展示给了模型，其余部分未经阅读" % int(100 * share))
@@ -511,7 +516,16 @@ def build_verification(case, index, report, status):
             u"可读块 %d，已展示给模型 %d（%d%%）；被引用但未展示 %d 块" % (
                 reading["readable_blocks"], reading["shown_blocks"], int(100 * reading["share"]),
                 len(reading["cited_not_shown"])))
-    return OrderedDict([("checks", checks), ("machine_checked", MACHINE_CHECKED), ("needs_human", NEEDS_HUMAN)])
+    out = OrderedDict([("checks", checks), ("machine_checked", MACHINE_CHECKED), ("needs_human", NEEDS_HUMAN)])
+    weak = sum(1 for e in report["_book"].entries.values() if e["selected_by"] == "auto_weak")
+    warnings = [OrderedDict([("code", w["code"]), ("path", w["path"]), ("message", w["message"])])
+                for w in report["warnings"] if w["code"] != "number_derived"]
+    if weak:
+        warnings.append(OrderedDict([("code", "anchor_auto_weak"), ("path", "evidence"),
+                                     ("message", u"%d 条锚点只给了块号且找不到匹配句，引文取该块首句" % weak)]))
+    if warnings:
+        out["warnings"] = warnings      # the check's own warnings: for a reviewer, not gaps of the paper
+    return out
 
 
 def build_changes(case, index, report, state_info, status, draft_problems):
@@ -829,7 +843,7 @@ def build_result(paths, case, index, draft, report, state_info, draft_problems=N
     report_block["product"] = "%s %s" % (PRODUCT, VERSION)
     report_block["anchor_format"] = u"[E编号 页码 §章节 ¶段落 s句号]；E 编号对应 %s 表，quote 为原文逐字引文" % evidence_field
     report_block["evidence_field"] = evidence_field
-    report_block["paths"] = paths.as_dict()
+    # (the local paths of the run stay in work/an/state.json: a reader of the result needs none of them)
     report_block["environment"] = state_info.get("environment")
     report_block["reading"] = report["reading"] if report else None
     report_block["timing"] = usage_summary(state_info.get("runs") or [], state_info)

@@ -46,6 +46,9 @@ BUDGET_TOKENS = 16384   # per response, reasoning included
 GATEWAYS = {
     "bohrium": {"provider": "bohrium-gateway", "base_url": "https://open.bohrium.com/openapi/model-gateway/v1",
                 "key_env": "BOHRIUM_MODEL_KEY", "model": "qwen3.8-27b", "api": "openai-completions"},
+    # GLM-5.3 Flash, Ling 3.1 Flash and gpt-6-luna for R16 (model ids from GET /models, 2026-12-02)
+    "commandcode": {"provider": "commandcode", "base_url": "https://api.commandcode.ai/provider/v1",
+                    "key_env": "COMMANDCODE_API_KEY", "model": "z-ai/glm-5.3-flash", "api": "openai-completions"},
 }
 # Credentials of the harness's own route; removed from a run that is meant to use a gateway.
 DEEPSEEK_ENV = ("DEEPSEEK_API_KEY", "DEEPSEEK_BASE_URL", "DEEPSEEK_MODEL", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")

@@ -377,7 +377,11 @@ class EvidenceBook(object):
                 # the text before the ellipsis is the source text; the rest is in source_blocks.txt
                 row["quote_truncated"] = True
                 row["quote_chars"] = len(quote)
-            row["verbatim"] = True
+            row["verbatim"] = block["type"] not in ("equation", "table")
+            if not row["verbatim"]:
+                # the text layer of a formula loses its structure, and table cells are joined with ' | '
+                row["quote_note"] = (u"公式的文字层：分式、根号、求和与上下标的结构没有保留，与页面上的公式不同"
+                                     if block["type"] == "equation" else u"表格按行读出，单元格之间以 | 分隔，不是页面排版")
             row["numbers_check"] = entry["numbers"]
             row["sentence_selected_by"] = entry["selected_by"]
             if block.get("ocr"):
@@ -568,7 +572,8 @@ def length_limit(spec):
 def measured_length(text, unit):
     if unit == "words":
         return len(text.split())
-    return len(re.sub(r"\s+", "", text))
+    # a reader counts the characters as printed, a space between words included (mace: 328 against 300)
+    return len(" ".join(text.split()))
 
 
 KEY_NOTE = re.compile(r"^notes\.(card\.|sections\[\d+\]\.points|knowledge_points\[\d+\]\.statement)")
@@ -620,7 +625,7 @@ def verify(draft, index, case, shown=None):
                     "searched_other_script", "missing[%s]" % field,
                     u"检索词（%s）与论文不是同一种文字，命中 0 处不能说明原文没有" % u"、".join(s["term"] for s in searched[:4]),
                     u"用论文的语言再 find 一次，把那些词写进 searched"))
-        if kind == "not_reported" and not searched:
+        if kind == "not_reported" and not searched and field != "notes.unstated":
             warnings.append(_issue("missing_no_search", "missing[%s]" % field,
                                    u"声明未报告但未列出检索词（searched）",
                                    u"用 find 检索相关词后把词写进 searched，程序会记录命中数"))

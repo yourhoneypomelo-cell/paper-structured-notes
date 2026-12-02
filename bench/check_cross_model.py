@@ -32,7 +32,8 @@ from run_case import BUDGET_REQUESTS, BUDGET_SECONDS, folder_hash  # noqa: E402
 from score_run import score  # noqa: E402
 
 LEDGER = os.path.join(ROOT, "docs", "reports", "cross-model", "ledger.json")
-MODELS = ("qwen3.8-27b", "deepseek-v4.1-flash")
+MODELS = ("qwen3.8-27b", "deepseek-v4.1-flash",                                   # R15, Bohrium gateway
+          "z-ai/glm-5.3-flash", "inclusionai/ling-3.1-flash", "gpt-6-luna")          # R16, commandcode
 TOLERANCE = 2.0
 
 

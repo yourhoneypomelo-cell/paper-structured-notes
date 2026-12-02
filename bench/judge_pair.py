@@ -71,12 +71,14 @@ def read(path, limit=None):
     return text
 
 
-def ask(model, prompt, key, retries=3):
+def ask(model, prompt, key, retries=3, base_url=BASE_URL):
     body = json.dumps({"model": model, "messages": [{"role": "user", "content": prompt}],
                        "temperature": 0, "max_tokens": 24000}).encode("utf-8")
     for turn in range(retries):
-        request = urllib.request.Request(BASE_URL + "/chat/completions", data=body, method="POST",
-                                         headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+        # (a provider behind Cloudflare refuses the default urllib user agent: error 1010)
+        request = urllib.request.Request(base_url + "/chat/completions", data=body, method="POST",
+                                         headers={"Authorization": "Bearer " + key, "Content-Type": "application/json",
+                                                  "User-Agent": "OpenAI/Python 1.40.0"})
         try:
             with urllib.request.urlopen(request, timeout=600) as response:
                 data = json.load(response)
@@ -106,6 +108,7 @@ def main():
     parser.add_argument("second", help="run folder of the same case (for example the base run)")
     parser.add_argument("--judges", default=",".join(JUDGES))
     parser.add_argument("--key-env", default="BOHRIUM_MODEL_KEY")
+    parser.add_argument("--base-url", default=BASE_URL, help="OpenAI-compatible endpoint of the judges")
     parser.add_argument("--out", help="write the judgements here as JSON")
     args = parser.parse_args()
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
@@ -128,7 +131,7 @@ def main():
         for order in ((0, 1), (1, 0)):
             prompt = PROMPT.format(a=results[order[0]], b=results[order[1]], **common)
             started = time.time()
-            answer, usage = ask(judge, prompt, key)
+            answer, usage = ask(judge, prompt, key, base_url=args.base_url.rstrip("/"))
             if not answer:
                 print("%-10s order %s: no judgement" % (judge, "AB" if order == (0, 1) else "BA"), flush=True)
                 continue

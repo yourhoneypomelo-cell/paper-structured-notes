@@ -735,8 +735,8 @@ RULES = {
         "section": [
             u"1. “要点”每条一行，以“- ”开头：一句话只写一个事实（做了什么、在什么条件下、得到多少、说明什么），句末写出处 [@块号.句号]。",
             u"2. 出处只用上面原文里的块号。{2} 表示第 2 句，第一句是 1；一块只有一句就写 [@块号]。数字和单位照原文写，不换算。",
-            u"3. 每节写 3 到 6 条要点，长节和结果节写满：数据、方法条件、主要数值、结论各有着落。原句里的限定词（“约”“可能”“部分”“在…条件下”）要保留。",
-            u"4. “概括”写一句总括，不带出处；“承接”写这一节和前后章节的关系，一句；“作用”已填好，可以不改。",
+            u"3. 每节写 3 到 6 条要点，长节和结果节可写到 10 条：数据、方法条件、主要数值、结论各有着落。原句里的限定词（“约”“可能”“部分”“在…条件下”）要保留。",
+            u"4. “概括”写一句总括，不带出处；“承接”写这一节和前后章节的关系，一句；“作用”写这一节在本文论证里具体做了什么（一句，用本文的内容，不要只留“提出问题并交代背景”这类通用话）。",
             u"5. 下面已填好程序按原句挑的要点：把每条改写成你自己的一句话（更短、更清楚），也可以换成更要紧的句子。",
         ],
         "several": u"   这一步有 %d 节：每个以“## ”开头的行下面，各写各的要点、概括、承接。",
@@ -753,7 +753,7 @@ RULES = {
         "terms": [
             u"1. 每行一条，以“- ”开头，竖线分四栏：- 术语 | 别名 | 类型 | 一句说明 [@块号.句号]。没有别名，那一栏空着。",
             u"2. 类型只用这七个词之一：concept、method、variable、dataset、metric、finding、condition。",
-            u"3. 写 8 到 12 条全文最要紧的概念、方法、变量、指标、数据集和分组。缩写和全称算同一条：一个写在术语栏，另一个写在别名栏；同一个东西的不同叫法（含中英文）并成一条。",
+            u"3. 写 10 到 15 条全文最要紧的概念、方法、变量、指标、数据集和分组。缩写和全称算同一条：一个写在术语栏，另一个写在别名栏；同一个东西的不同叫法（含中英文）并成一条。",
             u"4. “一句说明”用你自己的话写它在本文里指什么或怎么用，出处用前面各步原文里见过的块号。下面是程序从关键词和缩写里挑的：核对、改写、增删。",
         ],
         "terms_example": u"   格式示意（块号换成真实的）：- 费托合成 | FTS, Fischer-Tropsch synthesis | method | 把合成气转化为液体烃 [@块号.句号]",
@@ -762,14 +762,16 @@ RULES = {
             u"1. 每个字段一行：字段名：内容。事实句的句末带出处 [@块号.句号]，用上面摘要里的块号或各节要点后面的出处。",
             u"2. 说明里有字数上限的照办（出处不算字数）。数字和单位照原文写。",
             u"3. 字段要的东西原文里没有：写 字段名：未报告（查过：词1、词2），词用原文的语言。这是正确答案，不要编。拿不准先查：%s",
+            u"4. 概述、摘要类字段：说明里列出的每一项（如研究问题、做法、主要结论）都要写到，主要结论带关键数值。",
         ],
         "review": u"   本文看起来是综述（你读下来不是，就忽略这一行）：“数据与材料”写综述了哪些体系、文献和年代；“方法”写综述怎么分类组织；"
                   u"“主要发现”写各方向的共识、分歧和代表性数值；综述不做实验，不要把“没有做实验”写成局限。",
-        "equation": u"   原文里有 equation 块：公式的文字层常丢失分式、根号、上下标。要点里写出公式本体和编号（按正文和公式块能确认的形式），逐个说明变量；读不全的部分写“据原文重建，需对照原文核对”。出处用公式块和解释它的正文句。",
-        "table": u"   table 块里 {2} 是第 2 行，| 分隔单元格；引用表格的某一行写 [@块号.行号]。",
+        "equation": u"   原文里有 equation 块：公式的文字层常丢失分式、根号、上下标。要点里写出公式本体和编号（按正文和公式块能确认的形式），逐个说明变量；求和、连乘、根号、上下标的结构读不清时不要猜符号，用文字说明它算什么，并写“据原文重建，需对照原文核对”。出处用公式块和解释它的正文句。",
+        "table": u"   table 块里 {2} 是第 2 行，| 分隔单元格；引用表格的某一行写 [@块号.行号]。先看表题和表注对列、符号和差值方向的定义（如“均差=组2−组1”），按定义写；结果表的关键数值（最优值、对比基线、提升幅度）写进要点。",
         "raised": u"   原文里的 ^ 表示后面的字符在原文里是上标：10^5 是 10 的 5 次方，词尾的 ^12 多是引文号。",
         "run": u"--- 现在运行下面这一条命令：两行 %s 之间是这一步的内容，改成你写的；思考从简，直接运行 ---",
         "file": u"--- 现在做两件事：1）用 write 工具把下面两条横线之间的内容（改成你写的）写进文件 %s ；2）运行 %s ---",
+        "keep_going": u"（这一轮还没做完：所有步骤做完、运行完 finalize 之前，不要只用文字回复，每次都直接运行命令。）",
         "english": None,
     },
     "en": {
@@ -779,8 +781,8 @@ RULES = {
         "section": [
             u"1. One point per line under 'points:', starting with '- ': one sentence, one fact (what was done, under which condition, how much, what it shows), ending with its anchor [@block.sentence].",
             u"2. Use only block ids from the source above. {2} means sentence 2, the first sentence is 1; a block with one sentence is cited as [@B037]. Copy numbers and units as printed.",
-            u"3. Write 3 to 6 points per section, more for long and results sections: data, method conditions, main values and conclusions each get a point. Keep the qualifiers of the source sentence (about, may, some, under ...).",
-            u"4. 'summary': one sentence, no anchor. 'link': how this section relates to its neighbours, one sentence. 'role' is filled in and may stay.",
+            u"3. Write 3 to 6 points per section, up to 10 for long and results sections: data, method conditions, main values and conclusions each get a point. Keep the qualifiers of the source sentence (about, may, some, under ...).",
+            u"4. 'summary': one sentence, no anchor. 'link': how this section relates to its neighbours, one sentence. 'role': what this section does in this paper's argument, one sentence in the paper's own terms, not a generic phrase such as 'states the problem'.",
             u"5. The points below are sentences the program picked: rewrite each in your own words (shorter, clearer), or replace it with a more important one.",
         ],
         "several": u"   This step has %d sections: write points, summary and link under each line that starts with '## '.",
@@ -797,7 +799,7 @@ RULES = {
         "terms": [
             u"1. One line each, starting with '- ', four columns: - term | aliases | type | one sentence [@block.sentence]. Leave aliases empty when there are none.",
             u"2. type is one of: concept, method, variable, dataset, metric, finding, condition.",
-            u"3. Write the 8 to 12 most important concepts, methods, variables, metrics, datasets and groups. An abbreviation and its full form are one line: one as the term, the other as an alias; other names of the same thing (in either language) join that line.",
+            u"3. Write the 10 to 15 most important concepts, methods, variables, metrics, datasets and groups. An abbreviation and its full form are one line: one as the term, the other as an alias; other names of the same thing (in either language) join that line.",
             u"4. The sentence says in your own words what the term means or does in this paper. The lines below come from keywords and abbreviations: check, rewrite, add, remove.",
         ],
         "terms_example": u"   Format (use a real block id): - Fischer-Tropsch synthesis | FTS | method | turns syngas into liquid hydrocarbons [@block.sentence]",
@@ -806,14 +808,16 @@ RULES = {
             u"1. One line per field: name: content. Factual sentences end with an anchor [@block.sentence] taken from the points above.",
             u"2. Keep to a stated length limit (anchors do not count). Copy numbers and units as printed.",
             u"3. When the paper does not hold what a field asks for, write name: not reported (searched: word1, word2), in the paper's language. That is the correct answer; do not invent. To check first: %s",
+            u"4. An overview or summary field covers every item its description lists (for example question, method, main conclusions), the main conclusions with their key values.",
         ],
         "review": u"   This paper looks like a review (ignore this line if it is not): 'data and materials' is what systems, papers and years it covers; 'methods' is how it is organised; "
                   u"'main findings' are the agreements, disagreements and representative numbers; a review runs no experiments, so that is not a limitation.",
-        "equation": u"   The source holds equation blocks: the text layer of a formula often loses fractions, roots and indices. Write the formula itself and its number as far as the text and the block confirm it, and say what each variable is; mark a part you cannot read as 'reconstructed, check against the paper'. Anchor it to the equation block and the sentence that explains it.",
-        "table": u"   In a table block {2} is row 2 and | separates the cells; cite one row as [@block.row].",
+        "equation": u"   The source holds equation blocks: the text layer of a formula often loses fractions, roots and indices. Write the formula itself and its number as far as the text and the block confirm it, and say what each variable is; where a sum, product, root or index cannot be read, do not guess the symbol: say in words what it computes and mark it 'reconstructed, check against the paper'. Anchor it to the equation block and the sentence that explains it.",
+        "table": u"   In a table block {2} is row 2 and | separates the cells; cite one row as [@block.row]. Read first how the caption and the table note define the columns, signs and the direction of a difference (for example 'mean difference = group 2 - group 1'); put the key values of a results table (best value, baseline, gain) into the points.",
         "raised": u"   A ^ in the source means the next characters are raised in the paper: 10^5 is ten to the fifth, a ^12 at the end of a word is mostly a citation number.",
         "run": u"--- Now run this one command: the lines between the two %s are this step's content, replace them with yours; think briefly, then run it ---",
         "file": u"--- Now do two things: 1) with the write tool, put the lines between the two rules below (replaced with yours) into the file %s ; 2) run %s ---",
+        "keep_going": u"(The run is not done: until every step is done and finalize has run, do not answer in words only; run the command each time.)",
         "english": u"The task asks for notes in English: write every note line in English.",
     },
 }
@@ -919,6 +923,7 @@ def _unit_rules(unit, case, index, draft, lang):
             lines.append(words["terms_example"])
     else:
         lines += words["fields"][:2] + [words["fields"][2] % cmdline(u'find "词1|词2"' if lang == "zh" else 'find "word1|word2"')]
+        lines += words["fields"][3:]
     if words["english"]:
         lines.append(words["english"])
     return lines
@@ -992,7 +997,8 @@ def _print_unit(out, paths, case, index, guide, baseline, unit, shown, shown_dat
     draft = an_guide.compose(baseline, guide["units"], guide["accepted"], guide["source"])
     template = an_guide.unit_template(unit, draft, case, lang, index)
     rules = _unit_rules(unit, case, index, draft, lang)
-    closing = _hand_in_lines(paths, unit, template, lang)
+    # (Ling on mace answered in words after the first step, and the harness ended the run there)
+    closing = [words["keep_going"]] + _hand_in_lines(paths, unit, template, lang)
     head = u"===== 第 %d/%d 步（%s）：%s =====" % (ids.index(unit["id"]) + 1, len(ids), unit["id"],
                                              an_guide.unit_title(unit, index, lang))
     fixed = sum(len(line) + 1 for line in [head] + rules + closing)
@@ -1021,6 +1027,13 @@ def _print_unit(out, paths, case, index, guide, baseline, unit, shown, shown_dat
             out.add(line)
         if left:
             out.add(u"（这一步还有 %d 块原文没显示；要看：%s）" % (len(left), cmdline("show --from %s" % left[0])))
+        # sub-sections the skeleton folds into this step: each still gets a point of its own
+        folded = [s for s in index["sections"] if s.get("parent") in unit["secs"] and s["id"] not in noted
+                  and s["kind"] == "body"]
+        if folded:
+            names = (u"、" if lang == "zh" else u", ").join(clip(s["title"], 30) for s in folded)
+            out.add((u"   这一步的节下有小节：%s。每个小节至少写一条要点。" if lang == "zh"
+                     else u"   This step holds the sub-sections %s: give each at least one point.") % names)
         shown.update(seen)
         save_shown(paths, shown, shown_data)
         # what the source of this step holds decides which of the reading rules are printed with it
@@ -1214,6 +1227,19 @@ def cmd_step(args):
                 out.flush()
                 record_run(paths, state, "step", started, "%s retry issues=%d" % (open_id, len(issues)))
                 return 0
+            if issues and unit["kind"] == "fields":
+                # a field still over its length limit keeps its leading sentences instead of being dropped
+                from an_verify import length_limit
+                specs = dict((spec["name"], spec) for spec in case["contract"]["fields"])
+                for issue in [i for i in issues if i["code"] == "contract_length"]:
+                    name = issue["path"].split(".", 1)[-1]
+                    limit = length_limit(specs.get(name))
+                    value = content["fields"].get(name)
+                    fit = an_guide.fit_to_limit(value, limit[0], limit[1]) if limit and isinstance(value, str) else None
+                    if fit:
+                        content["fields"][name] = fit
+                        issues.remove(issue)
+                        out.add(u"UNIT %s：%s 仍超过 %d 字的上限，按句截到上限以内（未改写）。" % (open_id, name, limit[0]))
             if issues:
                 kept, dropped = an_guide.keep_valid(unit, content, an_guide.bad_items(unit, draft, issues))
                 report = None       # the draft differs from the one that was checked

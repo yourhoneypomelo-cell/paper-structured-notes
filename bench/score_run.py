@@ -42,7 +42,8 @@ def norm(text):
 
 
 def paper_text(input_dir, case):
-    path = os.path.join(input_dir, case.get("paper_path") or (case.get("materials") or {}).get("paper") or "")
+    path = os.path.join(input_dir, case.get("paper_path") or (case.get("materials") or {}).get("paper")
+                        or (case.get("inputs") or {}).get("paper") or "")
     if not os.path.isfile(path):
         for base, _, files in os.walk(os.path.join(input_dir, "materials")):
             for name in files:
@@ -122,6 +123,12 @@ def length_limit(description):
 def contract_of(case):
     """(required names, {name: description}) from a contract given as a mapping, a list of objects or of names."""
     contract = case.get("output_contract") or {}
+    schema = case.get("output_schema")
+    if not contract and isinstance(schema, dict):
+        # a JSON schema: required names, descriptions under properties
+        props = schema.get("properties") or {}
+        return list(schema.get("required") or props.keys()), dict(
+            (name, (spec or {}).get("description") or "") for name, spec in props.items())
     if isinstance(contract, dict):
         fields = contract.get("fields") or {}
         if isinstance(fields, list):
@@ -159,7 +166,7 @@ def score(run_dir):
     status_word = status.get("state") if isinstance(status, dict) else status
     out["contract"] = {"required": len(required), "present": len(present),
                        "missing": [name for name in required if name not in present],
-                       "case_id_ok": result.get("case_id") == case.get("case_id"),
+                       "case_id_ok": result.get("case_id") == (case.get("case_id") or case.get("id")),
                        "status_ok": status_word in STATUS_WORDS}
 
     notes = dict((k, v) for k, v in result.items() if k not in NOTE_SKIP)

@@ -49,7 +49,8 @@ def test_words_that_only_look_like_a_limit_are_ignored():
 
 
 def test_length_is_counted_without_spaces_or_by_words():
-    assert measured_length(u"钴 催化剂 87.5%", "chars") == 9  # 4 Chinese characters and '87.5%', spaces not counted
+    assert measured_length(u"钴 催化剂 87.5%", "chars") == 11  # as printed: one space between words counts (D50)
+    assert measured_length(u"钴   催化剂\n87.5%", "chars") == 11  # a run of spaces or a line break counts once
     assert measured_length("cobalt catalyst reached 87.5%", "words") == 4
 
 
@@ -67,7 +68,7 @@ def test_anchors_do_not_count_toward_the_limit(make_case):
     case = limited_case(make_case, u"九纳米钴催化剂在二百四十摄氏度下的一氧化碳转化率最高，为 87.5% TAGTAGTAG")
     code, out = case.run("check")
     assert code == 0, out
-    assert "contract_length" not in out
+    assert "[contract_length]" not in out, "the error; the warning about anchors is a separate code"
 
 
 def test_soft_target_only_warns_when_far_over(make_case):

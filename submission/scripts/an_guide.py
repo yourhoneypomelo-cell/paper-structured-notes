@@ -22,8 +22,8 @@ TEXT_TYPES = ("para", "abstract", "list")
 MAX_SECTION_UNITS = 6
 UNIT_CHARS = 5600           # source text one unit shows; with rules and template a step stays under 8,000
 STEP_CHARS = 7600           # the whole output of one step (the harness prunes tool results above 8,192)
-MAX_POINTS = 6              # points of one section, items of one card list
-MAX_TERMS = 12
+MAX_POINTS = 10             # points of one section, items of one card list (results sections hold tables: mace)
+MAX_TERMS = 15
 KP_TYPES = ("concept", "method", "variable", "dataset", "metric", "finding", "condition")
 END_MARK = "AN_END"        # the line that ends a unit handed in as a here-document
 FIX_MARK = u"   ← 这一行要改"      # put behind a faulty line when a unit is sent back
@@ -192,19 +192,35 @@ def _clip(text, limit=220):
     return text if len(text) <= limit else text[:limit].rstrip() + u"…"
 
 
-def _section_blocks(index, section):
-    """Text blocks of a section: its own when it has any, else everything in its range."""
+def _section_blocks(index, section, skip=()):
+    """Text blocks of a section: its own when it has any, else everything in its range but the sections in `skip`.
+
+    `skip` names sub-sections noted on their own: their sentences are theirs, not the parent's as well.
+    """
     first, last = int(section["first"][1:]), int(section["last"][1:])
     inside = [b for b in index["blocks"] if first <= int(b["id"][1:]) <= last and b.get("doc") == section.get("doc")]
     own = [b for b in inside if b.get("sec") == section["id"] and b["type"] in TEXT_TYPES]
-    return own if any(_usable(t) for b in own for _, t, _ in _sentences(b)) else [b for b in inside if b["type"] in TEXT_TYPES]
+    if any(_usable(t) for b in own for _, t, _ in _sentences(b)):
+        return own
+    if skip:
+        by_id = section_map(index)
+
+        def under_skipped(sec):
+            while sec and sec != section["id"]:
+                if sec in skip:
+                    return True
+                sec = (by_id.get(sec) or {}).get("parent")
+            return False
+
+        inside = [b for b in inside if not under_skipped(b.get("sec"))]
+    return [b for b in inside if b["type"] in TEXT_TYPES]
 
 
-def section_candidates(index, section, count=3):
+def section_candidates(index, section, count=3, skip=()):
     """The sentences of a section the program would note: (block, sentence number, sentences in block, text)."""
     found = []
     order = 0
-    for block in _section_blocks(index, section):
+    for block in _section_blocks(index, section, skip):
         for number, text, total in _sentences(block):
             if _usable(text):
                 found.append((_score(text, number == 1, order), order, block, number, total, text))
@@ -386,8 +402,10 @@ def _overview(index, spec):
     room = limit[0] if (limit and limit[1] == "chars") else (limit[0] * 6 if limit else 400)
     parts = []
     used = 0
+    # the paragraphs of a section titled Abstract count as the abstract (own-run pattern P01, mace)
+    abstract_secs = set(s["id"] for s in index["sections"] if s["kind"] == "abstract")
     for block in index["blocks"]:
-        if block["type"] != "abstract":
+        if block["type"] != "abstract" and not (block["type"] == "para" and block.get("sec") in abstract_secs):
             continue
         for number, text, total in _sentences(block):
             text = _ABSTRACT_LABEL.sub(u"", u" ".join(text.split()))
@@ -411,18 +429,26 @@ def baseline_draft(case, index):
     by_id = section_map(index)
     missing = []
     sections = []
+    noted = [entry["sec"] for entry in template["notes"]["sections"]]
     for entry in template["notes"]["sections"]:
         section = by_id[entry["sec"]]
         chars = section.get("chars", 0)
         # (every proposed line takes room from the source a step can show, so long sections get one more only)
-        picks = section_candidates(index, section, 4 if chars >= 1500 else 3 if chars >= 400 else 2)
+        picks = section_candidates(index, section, 4 if chars >= 1500 else 3 if chars >= 400 else 2,
+                                   skip=set(noted) - set([entry["sec"]]))
         if not picks:
             picks = table_candidates(index, section)
-        if not picks:
+        parts = [by_id[sec] for sec in noted if by_id[sec].get("parent") == entry["sec"]]
+        if not picks and not parts:
             continue
         item = OrderedDict((key, entry[key]) for key in ("sec", "doc", "title") if key in entry)
         item["role"] = ROLES[lang][_zone(section, by_id)]
         item["summary"] = u""
+        if not picks:
+            # a parent with no prose of its own: its points stand under its parts (mace '5 Results')
+            names = (u"、" if lang == "zh" else u", ").join(_clip(part["title"], 40) for part in parts)
+            item["summary"] = (u"本节分为 %s %d 部分，要点见各部分。" if lang == "zh"
+                               else u"This section has %s, %d parts; their points follow.") % (names, len(parts))
         item["points"] = [u"%s %s" % (_clip(text), tag(block, number, total)) for block, number, total, text in picks]
         item["link"] = u""
         sections.append(item)
@@ -439,16 +465,22 @@ def baseline_draft(case, index):
         missing.append(OrderedDict([("field", "sections"), ("kind", "cannot_determine"),
                                     ("note", u"未识别出章节标题，笔记按出现顺序组织")]))
     specs = dict((spec["name"], spec) for spec in case["contract"]["fields"])
+    program_overview = OrderedDict()
     for name in model_fields(case, template):
         spec = specs[name]
         value = contract[name]
         if isinstance(value, str) and index["blocks"] and _OVERVIEW.search(u"%s %s" % (name, spec.get("description") or "")):
             contract[name] = _overview(index, spec)
+            # a floor for a run that ends early; the step leaves the line empty for the model to write
+            program_overview[name] = contract[name]
         if is_blank(contract[name]) and unreadable:
             missing.append(OrderedDict([("field", name), ("kind", "material_missing" if not index.get("documents")
                                                            else "cannot_determine"), ("note", unreadable)]))
     notes = OrderedDict([("card", card), ("sections", sections), ("knowledge_points", knowledge_candidates(index, 10))])
-    return OrderedDict([("contract", contract), ("notes", notes), ("missing", missing)])
+    out = OrderedDict([("contract", contract), ("notes", notes), ("missing", missing)])
+    if program_overview:
+        out["_program_overview"] = program_overview
+    return out
 
 
 # ----------------------------------------------------------------------------- units
@@ -744,6 +776,8 @@ def unit_template(unit, draft, case, lang="zh", index=None, marks=None, soft=())
         specs = dict((spec["name"], spec) for spec in (case or {}).get("contract", {}).get("fields", []))
         for name in unit["names"]:
             value = draft["contract"].get(name)
+            if name in (draft.get("_program_overview") or {}):
+                value = u""     # the abstract stands above the step: an overview is the model's to write
             if is_blank(value) and declared.get(name):
                 value = declared[name].get("note") or u""
             elif is_blank(value) and index is not None and name in specs:
@@ -955,11 +989,12 @@ def compose(baseline, units, accepted, source):
     sections = OrderedDict((item["sec"], item) for item in draft["notes"]["sections"])
     missing = list(draft.get("missing") or [])
 
-    def declare(field, note, keep=False):
+    def declare(field, note, keep=False, search=True):
         if not keep:
             missing[:] = [m for m in missing if m.get("field") != field]
         entry = OrderedDict([("field", field), ("kind", "not_reported"), ("note", note)])
-        looked = re.search(u"(?:查过|检索过?|searched)\\s*[:：]?\\s*([^)）]+)", note, re.I)
+        # (an unstated definition is often named in the paper without being given: its words prove nothing)
+        looked = re.search(u"(?:查过|检索过?|searched)\\s*[:：]?\\s*([^)）]+)", note, re.I) if search else None
         if looked:
             # '未报告（查过：经费、资助）': the words the model looked for, which the check counts in the paper
             entry["searched"] = [w.strip() for w in re.split(u"[、,，;；/]|\\s+and\\s+", looked.group(1)) if w.strip()][:8]
@@ -997,7 +1032,7 @@ def compose(baseline, units, accepted, source):
             if content.get("unstated") is not None:
                 settle(UNSTATED_FIELD)
                 for note in content["unstated"]:
-                    declare(UNSTATED_FIELD, note, keep=True)
+                    declare(UNSTATED_FIELD, note, keep=True, search=False)
         elif unit["kind"] == "terms":
             if content["knowledge_points"]:
                 draft["notes"]["knowledge_points"] = list(content["knowledge_points"])
@@ -1005,6 +1040,7 @@ def compose(baseline, units, accepted, source):
             for name, value in content["fields"].items():
                 if not is_blank(value):
                     draft["contract"][name] = value
+                    (draft.get("_program_overview") or {}).pop(name, None)
                     settle(name)
             for name, note in content.get("missing", {}).items():
                 draft["contract"][name] = u""
@@ -1149,6 +1185,27 @@ def bad_items(unit, draft, issues):
         elif path == "terms":
             bad.setdefault("terms", set()).add(-1)
     return bad
+
+
+_SENTENCE_PIECE = re.compile(u"[^。！？!?；;]+[。！？!?；;]?(?:\\s*\\[@[^\\]]*\\])*[。！？!?；;]?\\s*")
+
+
+def fit_to_limit(text, limit, unit):
+    """The leading sentences of `text`, anchors kept, that stay inside a length limit; None when not even one does.
+
+    Used when a field is still over its limit after the one retry: the model's own sentences, cut at a sentence
+    end, are better than a field left empty (mace v8). Nothing is rewritten.
+    """
+    from an_verify import measured_length
+    from an_draft import strip_tags
+    kept = u""
+    for piece in _SENTENCE_PIECE.findall(text):
+        if not piece.strip():
+            continue
+        if measured_length(strip_tags(kept + piece), unit) > limit:
+            break
+        kept += piece
+    return kept.strip() or None
 
 
 def keep_valid(unit, content, bad):

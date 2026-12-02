@@ -617,7 +617,9 @@ def test_program_choice_passes_the_check_except_for_what_only_the_model_can_writ
     report = json.load(io.open(os.path.join(zh_case.an, "check_report.json"), encoding="utf-8"))
     codes = set(issue["code"] for issue in report["errors"])
     assert codes <= set(["contract_field_empty", "card_field_empty"]), report["errors"]
-    assert sorted(i["path"] for i in report["errors"] if i["code"] == "contract_field_empty") == ["contract.funding", "contract.summary"]
+    # the summary now starts from the paragraphs of the 摘要 section (a model still writes it: it is a model field)
+    assert sorted(i["path"] for i in report["errors"] if i["code"] == "contract_field_empty") == ["contract.funding"]
+    assert "summary" in [u for u in guide_of(zh_case)["units"] if u["kind"] == "fields"][0]["names"]
 
 
 def test_a_new_paper_starts_without_the_units_written_for_the_last_one(make_case, handed):

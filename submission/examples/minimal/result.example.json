@@ -15,8 +15,8 @@
     },
     "contract": {
       "case_id": "written",
-      "required": 8,
-      "filled": 8,
+      "required": 9,
+      "filled": 9,
       "declared_missing": 1,
       "unfilled": []
     },
@@ -434,7 +434,8 @@
       "sentences": [3],
       "type": "table",
       "quote": "400 | 75.3",
-      "verbatim": true,
+      "verbatim": false,
+      "quote_note": "表格按行读出，单元格之间以 | 分隔，不是页面排版",
       "numbers_check": "pass",
       "sentence_selected_by": "explicit",
       "used_in": [
@@ -452,7 +453,8 @@
       "sentences": [4],
       "type": "table",
       "quote": "600 | 84.5",
-      "verbatim": true,
+      "verbatim": false,
+      "quote_note": "表格按行读出，单元格之间以 | 分隔，不是页面排版",
       "numbers_check": "pass",
       "sentence_selected_by": "explicit",
       "used_in": [
@@ -470,7 +472,8 @@
       "sentences": [5],
       "type": "table",
       "quote": "800 | 84.9",
-      "verbatim": true,
+      "verbatim": false,
+      "quote_note": "表格按行读出，单元格之间以 | 分隔，不是页面排版",
       "numbers_check": "pass",
       "sentence_selected_by": "explicit",
       "used_in": [
@@ -646,7 +649,7 @@
     {
       "file": "notes.json",
       "purpose": "结构化笔记包与证据表，供程序复用",
-      "bytes": 12694
+      "bytes": 12976
     },
     {
       "file": "evidence.tsv",
@@ -674,12 +677,6 @@
     "product": "AnchorNote 1.4.2",
     "anchor_format": "[E编号 页码 §章节 ¶段落 s句号]；E 编号对应 evidence 表，quote 为原文逐字引文",
     "evidence_field": "evidence",
-    "paths": {
-      "input": "/input",
-      "work": "/app/work",
-      "an": "/app/work/an",
-      "output": "/app/output"
-    },
     "environment": {
       "python": "3.x",
       "platform": "linux",
@@ -703,6 +700,12 @@
       },
       "script_seconds": 0.5,
       "wall_seconds": 1
+    },
+    "paths": {
+      "input": "/input",
+      "work": "/app/work",
+      "an": "/app/work/an",
+      "output": "/app/output"
     }
   }
 }

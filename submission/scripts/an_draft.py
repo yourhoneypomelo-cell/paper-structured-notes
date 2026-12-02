@@ -542,7 +542,7 @@ def over_program_choice(auto, hand, files=()):
 
 def normalize_draft(draft, contract_names=None):
     """Bring a draft into the expected shape without changing its content."""
-    known = ("contract", "notes", "missing", "refuse", "_how_to", "_guided")
+    known = ("contract", "notes", "missing", "refuse", "_how_to", "_guided", "_program_overview")
     names = set(str(n).lower() for n in (contract_names or []))
     extras = [k for k in list(draft.keys()) if k not in known]
     contract = draft.get("contract")
