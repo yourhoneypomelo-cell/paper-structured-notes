@@ -715,6 +715,16 @@ STEP_DEFAULT = 45       # seconds one step is taken to cost before any was measu
 MUST_KINDS = ("fields", "card")     # units done first when time will not reach for all of them
 
 
+def _must_kinds(baseline):
+    """The units done first when time is short: the terms too when a contract field is made of them.
+
+    (Qwen v8.3 on zh-novelty: the clock left the terms unit out, and key_terms kept the program's fragments.)
+    """
+    contract = (baseline or {}).get("contract") or {}
+    holds_terms = any(isinstance(v, str) and v.strip().startswith("@notes.knowledge_points") for v in contract.values())
+    return MUST_KINDS + (("terms",) if holds_terms else ())
+
+
 # how to repair a fault in the words of a unit (the hints of `check` speak of the JSON draft)
 GUIDED_HINTS = {
     "card_field_empty": u"在这个字段的冒号后面写一两句并带出处；原文确实没有，就写：未报告（查过：词1、词2）",
@@ -1240,6 +1250,31 @@ def cmd_step(args):
                         content["fields"][name] = fit
                         issues.remove(issue)
                         out.add(u"UNIT %s：%s 仍超过 %d 字的上限，按句截到上限以内（未改写）。" % (open_id, name, limit[0]))
+            if issues and unit["kind"] == "fields":
+                # a field still faulty after the retry keeps the sentences that pass the check one by one, rather
+                # than falling back to the program's text (DeepSeek v8.3 then rewrote result.json itself)
+                faulty = sorted(set(i["path"].split(".", 1)[1] for i in issues if i["path"].startswith("contract.")))
+                for name in faulty:
+                    value = content["fields"].get(name)
+                    if not isinstance(value, str):
+                        continue
+                    kept_text = u""
+                    for piece in an_guide._SENTENCE_PIECE.findall(value):
+                        if not piece.strip():
+                            continue
+                        trial = _copy(content)
+                        trial["fields"][name] = (kept_text + piece).strip()
+                        tried = _copy(guide["accepted"])
+                        tried[open_id] = trial
+                        trial_draft = normalize_draft(_copy(an_guide.compose(baseline, units, tried, source)),
+                                                      contract_names(case))
+                        trial_issues = an_guide.unit_issues(unit, trial_draft, verify(trial_draft, index, case, shown), trial)
+                        if not [i for i in trial_issues if i["path"] == "contract." + name and not i.get("soft")]:
+                            kept_text += piece
+                    if kept_text.strip() and kept_text.strip() != value.strip():
+                        content["fields"][name] = kept_text.strip()
+                        issues = [i for i in issues if i["path"] != "contract." + name]
+                        out.add(u"UNIT %s：%s 去掉了没通过检查的句子，保留其余的句子（未改写）。" % (open_id, name))
             if issues:
                 kept, dropped = an_guide.keep_valid(unit, content, an_guide.bad_items(unit, draft, issues))
                 report = None       # the draft differs from the one that was checked
@@ -1302,10 +1337,12 @@ def cmd_step(args):
         nxt = rest[0]
         if short:
             # not all of the rest will fit: the contract fields and the card decide more than one more section
-            must = [unit for unit in rest if unit["kind"] in MUST_KINDS]
-            if must and nxt["kind"] not in MUST_KINDS:
+            kinds = _must_kinds(baseline)
+            must = [unit for unit in rest if unit["kind"] in kinds]
+            if must and nxt["kind"] not in kinds:
                 nxt = must[0]
-                out.add(u"先做最要紧的一步（合同字段、卡片），做不到的步骤保留程序的选择。")
+                out.add(u"先做最要紧的一步（合同字段、卡片%s），做不到的步骤保留程序的选择。" % (
+                    u"、术语" if "terms" in kinds else u""))
         guide["open"] = nxt["id"]
         guide["clock"]["opened"][nxt["id"]] = round(time.time(), 1)
         write_json(paths.an(GUIDE_NAME), guide)
@@ -1460,12 +1497,17 @@ def cmd_finalize(args):
         if status["human_takeover"]:
             out.add("human takeover points: %d (see %s.human_takeover)" % (
                 len(status["human_takeover"]), "status_detail" if "status_detail" in written else "status"))
+    # DeepSeek v8.3 rewrote result.json with its own script after finalize: what it wrote was checked by nothing
+    keep_out = (u"result.json 由程序写成并逐项核对过：不要自己改 result.json，也不要用脚本改。"
+                u"想改哪一部分，就重新交那一步（step）或改草稿，再运行 finalize。")
     if guided is None:
         add_clock(out, state, "finalize")
+        out.add(keep_out)
         out.add("向用户汇报：状态、结果文件路径、未通过项与声明缺失的字段。")
     else:
         # the end of a guided run: the report is ready to be copied, and the last line says to stop
         out.add("")
+        out.add(keep_out)
         out.add(u"===== REPORT：把下面几行作为你最后的回复，然后结束，不要再运行命令 =====")
         for line in _closing_report(paths, state, status, report, guided):
             out.add(line)

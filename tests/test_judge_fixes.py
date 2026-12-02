@@ -446,6 +446,93 @@ def test_rules_ask_for_every_item_of_an_overview_and_a_step_asks_not_to_stop(mak
     assert u"不要只用文字回复" in out, out[-800:]
 
 
+TERMS_CONTRACT = {"required": ["case_id", "overview", "key_terms", "status"],
+                  "fields": {"overview": u"200 字以内的全文概述，说明研究问题、做法和主要结论",
+                             "key_terms": u"术语、缩写、同义表述及其定义，去重，带出处",
+                             "status": u"success、partial、cannot_determine 或 refused"}}
+
+
+def test_terms_come_before_sections_when_a_contract_field_holds_them(make_case):
+    """Qwen v8.3 on zh-novelty: the clock left out the terms unit, and key_terms were the program's fragments."""
+    import anchornote
+    case = make_case(paper=PAPER, paper_name="paper.md", contract=TERMS_CONTRACT)
+    case.run("prepare")
+    baseline = _json(case, "baseline.json")
+    assert "terms" in anchornote._must_kinds(baseline), anchornote._must_kinds(baseline)
+    plain = make_case(paper=PAPER, paper_name="paper.md", contract=OUTLINE_CONTRACT)
+    plain.run("prepare")
+    assert "terms" not in anchornote._must_kinds(_json(plain, "baseline.json"))
+
+
+def _block(block_id, kind, text):
+    return {"id": block_id, "type": kind, "text": text, "sents": [(0, len(text))], "sec": "S1"}
+
+
+def test_program_terms_do_not_open_with_a_function_word():
+    """'即知识离心度' and '并采用方差膨胀因子' stood as terms in key_terms."""
+    import an_guide
+    text = [u"本文提出新的指标，即知识离心度（Knowledge Eccentricity, KE），用于测度论文在发表时的新颖性。",
+            u"回归分析中并采用方差膨胀因子（VIF）检验了自变量之间的多重共线性问题，结果表明共线性较轻。"]
+    index = {"documents": [{"language": "zh"}], "abbreviations": [],
+             "blocks": [_block("B0%02d" % (n + 10), "para", t) for n, t in enumerate(text)]}
+    terms = [p["term"] for p in an_guide.knowledge_candidates(index, 10)]
+    assert u"知识离心度" in terms and u"方差膨胀因子" in terms, terms
+    assert not [t for t in terms if t[:1] in u"即并"], terms
+
+
+def _open_unit(out):
+    import re as _re
+    found = _re.findall(u"步（(\\w+)）", out)
+    return found[-1] if found else None
+
+
+def test_a_field_with_one_bad_sentence_keeps_its_good_sentences(make_case, handed):
+    """DeepSeek v8.3: the repaired overview was dropped whole, the result fell back to clipped abstract sentences,
+    and the model then rewrote result.json itself."""
+    case = make_case(paper=PAPER, paper_name="paper.md", contract=TERMS_CONTRACT)
+    case.run("prepare")
+    good = case.sentence_tag(u"本研究采用 OpenAlex")
+    bad = case.sentence_tag(u"回归系数为 -0.005")
+    text = (u"overview：本研究以 OpenAlex 数据库中的 20184 篇论文为样本测度新颖性 %s。"
+            u"团队规模越大新颖性越低，回归系数为 -0.009 %s。\n" % (good, bad))
+    code, out = case.run("step")
+    for _ in range(12):
+        unit = _open_unit(out)
+        if unit == "fields":
+            break
+        code, out = case.run("step", "--skip")
+    assert _open_unit(out) == "fields", out[-600:]
+    hand_in = lambda: (handed.__setitem__("text", text), case.run("step"))[1]
+    hand_in()
+    code, out = hand_in()
+    overview = case.result()["overview"]
+    assert u"20184" in overview and u"-0.009" not in overview, (overview, out[-800:])
+
+
+def test_the_program_overview_ends_at_a_full_stop(make_case):
+    """v8.3: the program's overview ended in '；' when the next clause did not fit."""
+    assert u"本文提出知识离心度指标测度论文新颖性。" in PAPER
+    paper = PAPER.replace(u"本文提出知识离心度指标测度论文新颖性。",
+                          u"本文提出知识离心度指标，用参考文献之间的引用关系测度论文的新颖性，发表时即可计算；"
+                          u"结果表明团队规模越大新颖性越低，参考文献量越多新颖性越高，这一结论在控制领域和年份后仍然成立。")
+    contract = {"required": ["case_id", "overview", "status"],
+                "fields": {"overview": u"60 字以内的全文概述", "status": u"success、partial、cannot_determine 或 refused"}}
+    case = make_case(paper=paper, paper_name="paper.md", contract=contract)
+    case.run("prepare")
+    overview = (case.result().get("overview") or u"").strip()
+    import re as _re
+    assert overview and not _re.search(u"；\\s*(\\[|$)", overview), overview
+    assert _re.search(u"。\\s*(\\[[^\\]]*\\])?$", overview), overview
+
+
+def test_finalize_says_result_json_is_the_program_s(make_case):
+    """DeepSeek v8.3 edited result.json with its own script after finalize."""
+    case = make_case(paper=PAPER, paper_name="paper.md")
+    case.run("prepare")
+    code, out = case.run("finalize")
+    assert u"不要自己改 result.json" in out, out[-600:]
+
+
 def test_an_appendix_with_content_is_planned_and_noted_but_not_required(make_case):
     """zh-novelty: appendices A to C held the group sizes; no unit showed them and coverage was 65%."""
     case = make_case(paper=PAPER, paper_name="paper.md")

@@ -335,6 +335,11 @@ def table_candidates(index, section, rows=3):
     return picks[:1 + rows]
 
 
+# words a sentence puts in front of a term it introduces: '即…', '并采用…', '通过…', '称为…'
+_TERM_LEAD = re.compile(u"即|并(?=采用|利用|使用|运用|引入|提出|构建|建立|定义)|采用|利用|使用|运用|引入|基于|通过|借助|"
+                        u"提出了?|构建了?|建立了?|定义了?|称为|称之为|简称|记为|所谓|包括|例如|本文的?|本研究的?|中的|的")
+
+
 def knowledge_candidates(index, limit=8):
     """Terms the paper itself marks: abbreviations it spells out and its keywords, each with a sentence."""
     blocks = dict((b["id"], b) for b in index["blocks"])
@@ -372,6 +377,11 @@ def knowledge_candidates(index, limit=8):
         for number, text, total in _sentences(block):
             for found in _ZH_TERM.finditer(text):
                 term = found.group(1)
+                leads = list(_TERM_LEAD.finditer(term))
+                if leads and len(term) - leads[-1].end() >= 2:
+                    term = term[leads[-1].end():]       # '即知识离心度', '中并采用方差膨胀因子': the term follows
+                if len(term) < 2:
+                    continue
                 aliases = [a.strip() for a in re.split(u"[,，;；]", found.group(2)) if a.strip()]
                 if term.lower() in seen or len(points) >= limit or not _usable(text) or term[:1] in u"的了和与及在为是将把对从由":
                     continue
@@ -404,15 +414,29 @@ def _overview(index, spec):
     used = 0
     # the paragraphs of a section titled Abstract count as the abstract (own-run pattern P01, mace)
     abstract_secs = set(s["id"] for s in index["sections"] if s["kind"] == "abstract")
+    clause = None
     for block in index["blocks"]:
         if block["type"] != "abstract" and not (block["type"] == "para" and block.get("sec") in abstract_secs):
             continue
+        pending, first = u"", None
         for number, text, total in _sentences(block):
             text = _ABSTRACT_LABEL.sub(u"", u" ".join(text.split()))
-            if not _usable(text) or used + len(text) > room:
+            if first is None:
+                first = number
+            if clause is None and _usable(text) and len(text) <= room:
+                clause = (re.sub(u"[；;，,]$", u"。", text), tag(block, number, total))
+            pending += text
+            if not re.search(u"[。.!?！？]$", pending):
+                continue        # a clause that ends in '；' waits for the rest of its sentence (v8.3 ended in '；')
+            sentence, start, pending, first = pending, first, u"", None
+            if not _usable(sentence) or used + len(sentence) > room:
                 continue
-            parts.append(u"%s %s" % (text, tag(block, number, total)))
-            used += len(text)
+            anchor = tag(block, number, total) if start == number else u"[@%s.%d-%d]" % (block["id"], start, number)
+            parts.append(u"%s %s" % (sentence, anchor))
+            used += len(sentence)
+    if not parts and clause:
+        # no whole sentence fits: the first clause, its '；' made a full stop, rather than an empty field
+        parts.append(u"%s %s" % clause)
     return u" ".join(parts)
 
 

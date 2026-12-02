@@ -49,6 +49,9 @@ GATEWAYS = {
     # GLM-5.3 Flash, Ling 3.1 Flash and gpt-6-luna for R16 (model ids from GET /models, 2026-12-02)
     "commandcode": {"provider": "commandcode", "base_url": "https://api.commandcode.ai/provider/v1",
                     "key_env": "COMMANDCODE_API_KEY", "model": "z-ai/glm-5.3-flash", "api": "openai-completions"},
+    # the user's local agent endpoint (started by the user), gpt-6-luna for R16
+    "local-agent": {"provider": "local-agent", "base_url": "http://localhost:64134/v1",
+                    "key_env": "LOCAL_AGENT_KEY", "model": "gpt-6-luna", "api": "openai-completions"},
 }
 # Credentials of the harness's own route; removed from a run that is meant to use a gateway.
 DEEPSEEK_ENV = ("DEEPSEEK_API_KEY", "DEEPSEEK_BASE_URL", "DEEPSEEK_MODEL", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
