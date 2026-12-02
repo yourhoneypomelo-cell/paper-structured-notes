@@ -124,6 +124,11 @@
 | `status` | 字符串 | 状态词：`success`、`partial`、`cannot_determine`、`refused`、`failed`。合同把 `status` 定为对象时，这里是下面的状态对象 | 机器 |
 | `status_detail` | 对象 | 完整的状态对象，见下，紧跟在 `status` 之后；`status` 本身已是对象时不出现 | 机器 |
 | `uncertainty` | 数组 | 不确定项，见下 | 机器汇总 |
+
+下面五个块和 `status_detail` 里的计数（`anchors`、`notes`、`evidence`、`effort`）是本次运行自己的记录。合同没点名时，它们不放进 result.json，而写在同目录 `verification_report.json` 的 `result_record` 下：读笔记的人用不到，复核的人从那里取。`status_detail.check` 一句话写明程序核对了什么、没核对什么。
+
+| 键 | 类型 | 含义 | 判定 |
+| --- | --- | --- | --- |
 | `sources` | 数组 | 材料清单：文件、角色、类型、sha256、字节数、页数、提取器、语言、标题、块数、解析状态 | 机器 |
 | `source_documents` | 数组 | 同一份材料清单；仅当合同字段 `sources` 装的是证据表时出现 | 机器 |
 | `verification` | 对象 | `checks` 逐项校验结果，`machine_checked` 机器判定的项，`needs_human` 需人工确认的项 | 机器 |

@@ -92,6 +92,9 @@ def ask(model, prompt, key, retries=3, base_url=BASE_URL):
                     pass
             print("  %s: no JSON in the answer (finish %s, %d chars, usage %s), retrying" % (
                 model, choice.get("finish_reason"), len(content), data.get("usage")), file=sys.stderr, flush=True)
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", "replace")[:300]
+            print("  %s: %s %s, retrying" % (model, str(exc)[:120], detail), file=sys.stderr)
         except (urllib.error.URLError, ValueError, OSError) as exc:
             print("  %s: %s, retrying" % (model, str(exc)[:200]), file=sys.stderr)
         time.sleep(5 + 5 * turn)

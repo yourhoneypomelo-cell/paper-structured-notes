@@ -10,6 +10,7 @@ import json
 import os
 import sys
 import zipfile
+from collections import OrderedDict
 from contextlib import redirect_stdout
 
 import pytest
@@ -169,9 +170,24 @@ class Case(object):
     def draft(self, obj, name="draft.json"):
         write_file(os.path.join(self.an, name), obj if isinstance(obj, str) else json.dumps(obj, ensure_ascii=False))
 
-    def result(self):
+    def lean_result(self):
+        """result.json exactly as written."""
         with open(os.path.join(self.out, "result.json"), "r", encoding="utf-8") as fh:
-            return json.load(fh)
+            return json.load(fh, object_pairs_hook=OrderedDict)
+
+    def result(self):
+        """result.json with the run's own record put back (D62 keeps it in verification_report.json)."""
+        result = self.lean_result()
+        path = os.path.join(self.out, "verification_report.json")
+        if os.path.isfile(path):
+            with open(path, "r", encoding="utf-8") as fh:
+                record = json.load(fh, object_pairs_hook=OrderedDict).get("result_record") or {}
+            for key, value in record.items():
+                if key == "status_detail" and isinstance(result.get("status_detail"), dict):
+                    result["status_detail"].update(value)
+                elif key not in result:
+                    result[key] = value
+        return result
 
     def index(self):
         with open(os.path.join(self.an, "index.json"), "r", encoding="utf-8") as fh:

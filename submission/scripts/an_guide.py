@@ -440,6 +440,122 @@ def _overview(index, spec):
     return u" ".join(parts)
 
 
+def _cited(points):
+    """The (block, sentence) pairs the anchors of some points cite; a whole-block anchor counts as sentence 1."""
+    found = set()
+    for point in points:
+        for match in re.finditer(u"\\[@(B\\d+)(?:\\.(\\d+)(?:-(\\d+))?)?\\]", point):
+            first = int(match.group(2) or 1)
+            for number in range(first, int(match.group(3) or first) + 1):
+                found.add((match.group(1), number))
+    return found
+
+
+def _roadmap_point(index, part, lang, taken=()):
+    """'5.3.1 rMD17 …：<an early sentence of the part> [@B078.1]': what a part takes up, in its own words.
+
+    A sentence the part's own points cite is used only when the part has no other (a part of one sentence).
+    """
+    usable = [(block, number, total, text) for block in _section_blocks(index, part)
+              for number, text, total in _sentences(block) if _usable(text)]
+    fresh = [item for item in usable if (item[0]["id"], item[1]) not in taken]
+    found = re.match(u"^\\s*(\\d+(?:\\.\\d+)*)[.．]?\\s+(.+)$", part["title"])
+    # (the number of a part is written as a reference, '5.1 节', which the number check leaves alone)
+    if found:
+        name = (u"%s 节「%s」" if lang == "zh" else u"Section %s (%s)") % (found.group(1), _clip(found.group(2), 40))
+    else:
+        name = (u"「%s」" if lang == "zh" else u"%s") % _clip(part["title"], 40)
+    for block, number, total, text in (fresh or usable)[:1]:
+        return u"%s%s%s %s" % (name, u"：" if lang == "zh" else u": ", _clip(text, 160), tag(block, number, total))
+    return None
+
+
+_COUNT = re.compile(u"(?<![\\d.,])(\\d{1,3}(?:,\\d{3})+|\\d{3,7})(?![\\d.,]\\d)\\s*(?:篇|个|例|名|份|条|项|人|家|件|"
+                    u"configurations?|papers?|articles?|samples?|participants?|patients?|structures?|molecules?|"
+                    u"records?|cases?|subjects?|documents?|publications?|respondents?)", re.I)
+_PART_REF = re.compile(u"(?:\\b(?:Appendix|Section|Sec\\.)\\s*|附录\\s*|§\\s*|第\\s*)([A-Z]?\\d*(?:\\.\\d+)*[A-Z]?)(?:\\s*节)?",
+                       re.I)
+
+
+def conflict_candidates(index, lang="zh", limit=6):
+    """Places where the paper may disagree with itself, for the model to check: a sum of group counts near but not
+    equal to a total stated elsewhere, a reference to a section or appendix the paper does not have, a section
+    number given twice or under the wrong parent. Lines carry anchors; they are leads, not findings."""
+    from an_index import section_number
+    out = []
+    counts = []         # (value, block, sentence number, total sentences)
+    sums = []           # (sum, [values], block, number, total)
+    for block in index["blocks"]:
+        if block["type"] not in TEXT_TYPES + ("caption", "table"):
+            continue
+        for number, text, total in _sentences(block):
+            found = [int(m.group(1).replace(",", "")) for m in _COUNT.finditer(text)]
+            found = [v for v in found if not (1900 <= v <= 2100 and u"年" in text)]
+            counts += [(v, block, number, total) for v in found]
+            if 2 <= len(found) <= 6:
+                sums.append((sum(found), found, block, number, total))
+    stated = {}
+    for value, block, number, total in counts:
+        stated.setdefault(value, (block, number, total))
+    for whole, parts, block, number, total in sums:
+        if whole in stated:
+            continue
+        near = [v for v in stated if v != whole and v not in parts and abs(v - whole) <= 0.05 * v and v >= 100]
+        if near:
+            other = stated[near[0]]
+            out.append((u"%s = %d %s，与另一处的 %d %s 相差 %d" if lang == "zh" else u"%s = %d %s, against %d %s elsewhere: a difference of %d")
+                       % ("+".join(str(p) for p in parts), whole, tag(block, number, total), near[0], tag(*other), abs(near[0] - whole)))
+    numbers = {}
+    for section in index["sections"]:
+        num = section_number(section.get("title") or u"", appendix=section["kind"] == "appendix")
+        if num:
+            numbers.setdefault(num, []).append(section)
+    for num, same in numbers.items():
+        body = [s for s in same if s["kind"] == "body"]
+        # '2.1' names one place in the whole paper; '1.' may start again under each part of a review
+        groups = [body] if u"." in num else [[s for s in body if s.get("parent") == p]
+                                             for p in set(s.get("parent") for s in body)]
+        for group in groups:
+            if len(group) > 1:
+                out.append((u"有 %d 个章节编号都是“%s”：%s" if lang == "zh" else u"%d sections are numbered '%s': %s")
+                           % (len(group), num, u"、".join(_clip(s["title"], 30) for s in group)))
+    by_id = section_map(index)
+    for section in index["sections"]:
+        parent = by_id.get(section.get("parent"))
+        num = section_number(section.get("title") or u"")
+        top = section_number(parent.get("title") or u"") if parent else None
+        if parent is not None and section["kind"] == "body" and num and top and "." in num \
+                and num.split(".")[0] != top.split(".")[0]:
+            out.append((u"小节“%s”排在“%s”之下，编号对不上" if lang == "zh" else u"Sub-section '%s' stands under '%s': the numbers do not match")
+                       % (_clip(section["title"], 30), _clip(parent["title"], 30)))
+    known = set(n.upper() for n, same in numbers.items() if any(s["kind"] != "appendix" for s in same))
+    appendices = set(n.upper() for n, same in numbers.items() if any(s["kind"] == "appendix" for s in same))
+    letters = set(n[:1] for n in appendices if n[:1].isalpha())
+    for block in index["blocks"]:
+        if block["type"] not in TEXT_TYPES:
+            continue
+        for number, text, total in _sentences(block):
+            for match in _PART_REF.finditer(text):
+                ref = match.group(1).strip(u".").upper()
+                if not ref or not re.search(u"\\d", ref):
+                    continue
+                appendix_ref = match.group(0).lower().startswith((u"appendix", u"附录"))
+                if appendix_ref:
+                    # mace 5.3.3: 'For details, see Appendix 5.3.3' while the appendices are A.1 to A.5
+                    if ref in appendices or (ref[:1].isalpha() and ref[:1] in letters):
+                        continue    # (an appendix the outline did not split, 'Appendix A.5' under 'A Appendix')
+                elif ref in known or ref in appendices or (ref[:1].isalpha() and ref[:1] in letters) or u"." not in ref:
+                    continue        # ('Section A.5' is an appendix; 'Section 3' of a paper without numbered headings proves nothing)
+                out.append((u"正文提到“%s”，论文里没有这一节 %s" if lang == "zh" else u"The text refers to '%s', which the paper does not have %s")
+                           % (match.group(0).strip(), tag(block, number, total)))
+    seen, unique = set(), []
+    for line in out:
+        if line not in seen:
+            seen.add(line)
+            unique.append(line)
+    return unique[:limit]
+
+
 def model_fields(case, template):
     """Names of the contract fields the program cannot fill by directive: the model writes them."""
     return [spec["name"] for spec in case["contract"]["fields"]
@@ -476,8 +592,20 @@ def baseline_draft(case, index):
                                else u"This section has %s, %d parts; their points follow.") % (names, len(parts))
             item["_parts_only"] = True
         item["points"] = [u"%s %s" % (_clip(text), tag(block, number, total)) for block, number, total, text in picks]
+        if item.get("_parts_only"):
+            item["_parts"] = [part["id"] for part in parts]
+            item["_heading_blocks"] = [b["id"] for b in index["blocks"] if b.get("sec") == entry["sec"]
+                                       and b["type"] in ("heading", "title")]
         item["link"] = u""
         sections.append(item)
+    by_sec = dict((item["sec"], item) for item in sections)
+    for item in sections:
+        if item.get("_parts_only"):
+            # an empty list read as an empty shell to the judges (mace 1.5.2): one line per part, cited to a
+            # sentence of the part its own points do not cite (no evidence row twice); a heading is no evidence
+            item["points"] = [point for point in (
+                _roadmap_point(index, by_id[sec], lang, _cited(by_sec.get(sec, {}).get("points") or []))
+                for sec in item["_parts"]) if point]
     card = card_candidates(index, lang) if index["blocks"] else OrderedDict((name, u"") for name in CARD_FIELDS)
     contract = OrderedDict(template["contract"])
     # What the program cannot fill stays empty, and the check says so: a declaration of "not reported" is
@@ -511,25 +639,38 @@ def baseline_draft(case, index):
 
 # ----------------------------------------------------------------------------- units
 
-def _shares(sizes, room):
-    """The room of a step for each of its sections: a short section whole, the rest shared by length among the long.
+def _weight(section, by_id):
+    """How much text hidden in a section costs: results most (their values and tables are what judges miss),
+    appendices and statements least (noted, not required)."""
+    if section["kind"] in ("appendix", "back"):
+        return 0.5
+    return 2.0 if _zone(section, by_id) == "result" else 1.0
 
-    (Shared by length alone, '6 Discussions' next to a long appendix kept its heading only: mace.)
+
+def _shares(sizes, room, weights=None):
+    """The room of a step for each of its sections, tier by tier of weight: results first, then the body, then
+    appendices and statements. Within a tier a short section is shown whole and the long share the rest by length.
+
+    (Shared by length alone, '6 Discussions' next to a long appendix kept its heading only, and 5.3.3 lost
+    Table 3 to the appendix beside it: mace.)
     """
+    weights = weights or [1.0] * len(sizes)
     shares = [0.0] * len(sizes)
-    rest = list(range(len(sizes)))
-    while rest:
-        fair = room / float(len(rest))
-        short = [i for i in rest if sizes[i] <= fair]
-        if not short:
-            break
-        for i in short:
-            shares[i] = float(sizes[i])
-            room -= sizes[i]
-        rest = [i for i in rest if i not in short]
-    total = float(sum(sizes[i] for i in rest)) or 1.0
-    for i in rest:
-        shares[i] = room * sizes[i] / total
+    for weight in sorted(set(weights), reverse=True):
+        rest = [i for i in range(len(sizes)) if weights[i] == weight]
+        while rest:
+            fair = max(room, 0) / float(len(rest))
+            short = [i for i in rest if sizes[i] <= fair]
+            if not short:
+                break
+            for i in short:
+                shares[i] = float(sizes[i])
+                room -= sizes[i]
+            rest = [i for i in rest if i not in short]
+        total = float(sum(sizes[i] for i in rest)) or 1.0
+        for i in rest:
+            shares[i] = max(room, 0) * sizes[i] / total
+        room -= sum(shares[i] for i in rest)
     return shares
 
 
@@ -564,13 +705,17 @@ def plan_units(case, index, baseline):
 
     sizes = dict((sec, size(sec)) for sec in planned)
     # text hidden in a results section costs twice: its values and tables are what judges miss most (mace)
-    weights = dict((sec, 2.0 if _zone(by_id[sec], by_id) == "result" else 1.0) for sec in planned)
+    weights = dict((sec, _weight(by_id[sec], by_id)) for sec in planned)
 
     def hidden(group):
-        shares = _shares([sizes[sec] for sec in group], UNIT_CHARS)
+        # (a step shows block tags, headers and the floats a section names: raw text gets less than UNIT_CHARS)
+        shares = _shares([sizes[sec] for sec in group], UNIT_CHARS - 900, [weights[sec] for sec in group])
         return sum(weights[sec] * (sizes[sec] - share) for sec, share in zip(group, shares))
 
-    while len(groups) > MAX_SECTION_UNITS:
+    # a long paper gets one step more: six steps of mace hid 5.2's timings or Table 1 whichever way they were cut
+    # (Qwen used 440 to 700 of the 900 seconds with six; the clock still drops section steps first when short)
+    most = MAX_SECTION_UNITS + (1 if sum(sizes.values()) > MAX_SECTION_UNITS * UNIT_CHARS else 0)
+    while len(groups) > most:
         # the two neighbours whose merge hides the least text; among equals, the smallest pair
         costs = [(hidden(a + b) - hidden(a) - hidden(b), sum(sizes[sec] for sec in a + b)) for a, b in zip(groups, groups[1:])]
         k = costs.index(min(costs))
@@ -728,7 +873,8 @@ def unit_source(unit, index, room=UNIT_CHARS, keep=(), noted=(), lang="zh"):
     spare = room - reserve
     room -= reserve
     extra_left = reserve
-    shares = _shares([sum(len(text) for _, text in rows) for _, _, rows in per_section], room)
+    shares = _shares([sum(len(text) for _, text in rows) for _, _, rows in per_section], room,
+                     [_weight(section, by_id) for _, section, _ in per_section])
     seen = set()
     for (sec, section, rows), share in zip(per_section, shares):
         share = max(500, int(share))
@@ -749,6 +895,10 @@ def unit_source(unit, index, room=UNIT_CHARS, keep=(), noted=(), lang="zh"):
                     shown.append(block["id"])
                     seen.add(block["id"])
                     continue
+            elif not fits and block["type"] in ("table", "figtext") and min(share - used, spare) >= 400:
+                # the head of a table (its header and first rows) is worth more than no table (mace 5.3.3, Table 3)
+                text = text[:min(share - used, spare) - 50].rstrip() + u" …(show --blocks %s --full)" % block["id"]
+                cut += 1
             elif not fits:
                 left.append(block["id"])
                 cut += 1
@@ -785,9 +935,19 @@ def unit_source(unit, index, room=UNIT_CHARS, keep=(), noted=(), lang="zh"):
                 continue
             caption = [block for block in group if block["type"] == "caption"][0]
             home = by_id.get(caption.get("sec")) or {}
-            lines.append((u"--- 本节正文提到的 %s（印在 %s「%s」，p.%s）：它的内容写进本节要点 ---" if lang == "zh"
-                          else u"--- %s, named in this section and printed in %s '%s' (p.%s): note it with this section ---")
-                         % (label, caption.get("sec"), _clip(home.get("title") or u"", 30), caption.get("page")))
+            shared = [s for s in named.get((caption.get("doc"), label), []) if s != sec]
+            if shared:
+                # (mace 1.5.2: Table 2, appended to 5.2 for its timings, carried its 3BPA errors into 5.2's notes)
+                lines.append((u"--- 本节正文提到的 %s（印在 %s「%s」，p.%s；%s 也讨论它）：只写本节正文说到的那几行，其余留给那一节 ---"
+                              if lang == "zh" else
+                              u"--- %s, named in this section and printed in %s '%s' (p.%s; %s discusses it too): note only the rows "
+                              u"this section's text speaks of, leave the rest to that section ---")
+                             % (label, caption.get("sec"), _clip(home.get("title") or u"", 30), caption.get("page"),
+                                u"、".join(shared) if lang == "zh" else ", ".join(shared)))
+            else:
+                lines.append((u"--- 本节正文提到的 %s（印在 %s「%s」，p.%s）：它的内容写进本节要点 ---" if lang == "zh"
+                              else u"--- %s, named in this section and printed in %s '%s' (p.%s): note it with this section ---")
+                             % (label, caption.get("sec"), _clip(home.get("title") or u"", 30), caption.get("page")))
             for block, text in rows:
                 lines.append(text)
                 shown.append(block["id"])
@@ -935,9 +1095,8 @@ def unit_template(unit, draft, case, lang="zh", index=None, marks=None, soft=())
             if len(unit["secs"]) > 1:
                 lines.append(u"## %s %s" % (sec, _clip(item.get("title") or u"", 30)))
             points = item.get("points") or []
-            if not item.get("_parts_only"):
-                lines.append(flag(key("points", SECTION_KEYS["points"]) + colon.rstrip(), -1 in hits and not points))
-                lines += [flag(u"- %s" % point, k in hits) for k, point in enumerate(points)] or [u"- "]
+            lines.append(flag(key("points", SECTION_KEYS["points"]) + colon.rstrip(), -1 in hits and not points))
+            lines += [flag(u"- %s" % point, k in hits) for k, point in enumerate(points)] or [u"- "]
             lines.append(flag(key("summary", SECTION_KEYS["summary"]) + colon + (item.get("summary") or u""),
                               -1 in hits and bool(points)))
             lines.append(key("role", SECTION_KEYS["role"]) + colon + (item.get("role") or u""))
@@ -1217,8 +1376,14 @@ def compose(baseline, units, accepted, source):
                 for key in ("role", "summary", "link"):
                     if item.get(key):
                         target[key] = item[key]
-                if item.get("points") and not target.get("_parts_only"):
-                    target["points"] = list(item["points"])
+                points = list(item.get("points") or [])
+                if target.get("_parts_only"):
+                    # a line that cites only the heading of a section without prose says nothing checkable
+                    headings = set(target.get("_heading_blocks") or [])
+                    points = [p for p in points
+                              if not (set(re.findall(u"@(B\\d+)", p)) and set(re.findall(u"@(B\\d+)", p)) <= headings)]
+                if points:
+                    target["points"] = points
         elif unit["kind"] == "card":
             for name, value in content["card"].items():
                 if not is_blank(value):
@@ -1410,7 +1575,13 @@ def fit_to_limit(text, limit, unit):
         if measured_length(strip_tags(kept + piece), unit) > limit:
             break
         kept += piece
-    return kept.strip() or None
+    kept = kept.strip()
+    # a cut after a clause ends the text with a full stop: '…不可直接比较；' read as a sentence broken off (Hy 1.5.2)
+    end = re.search(u"[；;](\\s*(?:\\[@[^\\]]*\\]\\s*)*)$", kept)
+    if end:
+        stop = u"。" if cjk_ratio(kept) >= 0.2 else u"."
+        kept = kept[:end.start()] + stop + end.group(1).rstrip()
+    return kept or None
 
 
 def keep_valid(unit, content, bad):

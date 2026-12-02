@@ -743,27 +743,28 @@ RULES = {
         "how": u"--- 这一步怎么写（只做这一件事）---",
         "abstract": u"--- 摘要（全文的概览，可以引用）---",
         "section": [
-            u"1. “要点”每条一行，以“- ”开头：一句话只写一个事实（做了什么、在什么条件下、得到多少、说明什么），句末写出处 [@块号.句号]。",
+            u"1. “要点”每条一行，以“- ”开头：一句话只写一个事实（做了什么、在什么条件下、得到多少、说明什么），句末写出处 [@块号.句号]；概括几项（如三项贡献）时，出处要覆盖每一项。",
             u"2. 出处只用上面原文里的块号。{2} 表示第 2 句，第一句是 1；一块只有一句就写 [@块号]。数字和单位照原文写，不换算；英文原文里的数词写成阿拉伯数字（two → 2）。",
-            u"3. 每节写 3 到 6 条要点，长节和结果节可写到 10 条：数据、方法条件、主要数值、结论各有着落。原句里的限定词（“约”“可能”“部分”“在…条件下”）要保留。",
+            u"3. 每节写 3 到 6 条要点，长节和结果节可写到 10 条：数据、方法条件、主要数值、结论各有着落。原句里的限定词（“约”“可能”“部分”“在…条件下”）要保留；原句指代不明（如“训练需要一天以上”没说是哪个模型）时不替原文认定，写“原文指代不明”。",
             u"4. “概括”写一句总括，不带出处；“承接”写这一节和前后章节的关系，一句；“作用”写这一节在本文论证里具体做了什么（一句，用本文的内容，不要只留“提出问题并交代背景”这类通用话）。",
             u"5. 下面已填好程序按原句挑的要点：把每条改写成你自己的一句话（更短、更清楚），也可以换成更要紧的句子。",
         ],
         "several": u"   这一步有 %d 节：每个以“## ”开头的行下面，各写各的要点、概括、承接。",
         "recap": u"--- 各节要点（只根据上面的摘要、这些要点和前面读过的原文来写）---",
+        "leads": u"--- 程序找到的线索（只是线索：对照原文核对；确实前后不能同时成立的数，或编号、交叉引用的错误，写进“存疑与冲突”）---",
         "card": [
             u"1. 八个字段逐个处理。原文里有：写一两句，句末带出处 [@块号.句号]。原文里没有：保留“未报告（查过：…）”，这就是正确答案，不要编。",
             u"2. “主要发现”3 到 5 条，每条一行，以“- ”开头：写清对象、条件、指标和数值（数字单位照原文），保留原句的限定词。",
             u"3. “关键条件”写让结论成立的方法条件和参数；“成立前提”写结论在什么范围或假设下才成立。",
-            u"4. “局限”每条开头标【作者自述】（原文明说的）或【读者推断】（你从原文看出的，也要带出处）。",
+            u"4. “局限”写研究本身的限制（样本、指标效度、因果识别、适用范围），每条开头标【作者自述】（原文明说的）或【读者推断】（你从原文看出的，也要带出处）；图表读不清这类阅读问题不是局限。",
             u"5. 出处用上面摘要里的块号或各节要点后面的 [@…]。下面已填好程序按原句挑的内容：逐个字段核对，改写成你自己的话。",
-            u"6. “存疑与冲突”：原文自己前后不一致的数或说法（总数与分组之和、表格与正文、摘要与正文），每条一行，写清两处各是多少、差多少，带两处出处；没发现就保留“- 无”。",
+            u"6. “存疑与冲突”：论文自己前后不能同时成立的数或说法（总数与分组之和、表格与正文、摘要与正文），每条一行，写清两处各是多少、差多少，带两处出处；能互相解释的（如 950 训练加 50 验证是 1000 的划分）不算，任务说明或标签与论文不符也不算；没发现就保留“- 无”。",
             u"7. “未交代”：理解或复用结论必需、原文却没说明的口径（样本或分组怎么界定、数据截至何时、用的软件和参数），每条一行写清缺什么，句末写（查过：词1、词2）；没有就保留“- 无”。",
         ],
         "terms": [
             u"1. 每行一条，以“- ”开头，竖线分四栏：- 术语 | 别名 | 类型 | 一句说明 [@块号.句号]。没有别名，那一栏空着。",
             u"2. 类型只用这七个词之一：concept、method、variable、dataset、metric、finding、condition。",
-            u"3. 写 10 到 15 条全文最要紧的概念、方法、变量、指标、数据集和分组。缩写和全称算同一条：一个写在术语栏，另一个写在别名栏；同一个东西的不同叫法（含中英文）并成一条。",
+            u"3. 写 10 到 15 条全文最要紧的概念、方法、变量、指标、数据集和分组。缩写和全称算同一条：一个写在术语栏，另一个写在别名栏；同一个东西的不同叫法（含中英文）并成一条。相关但不同的概念、不同的指标（如 MAE 与 RMSE）不是别名；原文没有展开的缩写不要自己展开。",
             u"4. “一句说明”用你自己的话写它在本文里指什么或怎么用，出处用前面各步原文里见过的块号。下面是程序从关键词和缩写里挑的：核对、改写、增删。",
         ],
         "terms_example": u"   格式示意（块号换成真实的）：- 费托合成 | FTS, Fischer-Tropsch synthesis | method | 把合成气转化为液体烃 [@块号.句号]",
@@ -777,7 +778,7 @@ RULES = {
         "review": u"   本文看起来是综述（你读下来不是，就忽略这一行）：“数据与材料”写综述了哪些体系、文献和年代；“方法”写综述怎么分类组织；"
                   u"“主要发现”写各方向的共识、分歧和代表性数值；综述不做实验，不要把“没有做实验”写成局限。",
         "equation": u"   原文里有 equation 块：公式的文字层常丢失分式、根号、上下标。要点里写出公式本体和编号（按正文和公式块能确认的形式），逐个说明变量；求和、连乘、根号、上下标的结构读不清时不要猜符号，用文字说明它算什么，并写“据原文重建，需对照原文核对”。出处用公式块和解释它的正文句。",
-        "table": u"   table 块里 {2} 是第 2 行，| 分隔单元格；引用表格的某一行写 [@块号.行号]。先看表题和表注对列、符号和差值方向的定义（如“均差=组2−组1”），按定义写；结果表的关键数值（最优值、对比基线、提升幅度）写进要点。",
+        "table": u"   table 块里 {2} 是第 2 行，| 分隔单元格；引用表格的某一行写 [@块号.行号]。先看表题和表注对列、符号和差值方向的定义（如“均差=组2−组1”），按定义写；结果表的关键数值（最优值、对比基线、提升幅度）写进要点。写“最高”“最优”“优于”之前，把同一行或同一列的数逐个比一遍；正文说的百分比和按表算出的不一致，就写进“存疑与冲突”。",
         "raised": u"   原文里的 ^ 表示后面的字符在原文里是上标：10^5 是 10 的 5 次方，词尾的 ^12 多是引文号。",
         "run": u"--- 现在运行下面这一条命令：两行 %s 之间是这一步的内容，改成你写的；思考从简，直接运行 ---",
         "file": u"--- 现在做两件事：1）用 write 工具把下面两条横线之间的内容（改成你写的）写进文件 %s ；2）运行 %s ---",
@@ -789,27 +790,28 @@ RULES = {
         "how": u"--- How to write this step (do only this) ---",
         "abstract": u"--- Abstract (the whole paper in brief; it may be cited) ---",
         "section": [
-            u"1. One point per line under 'points:', starting with '- ': one sentence, one fact (what was done, under which condition, how much, what it shows), ending with its anchor [@block.sentence].",
+            u"1. One point per line under 'points:', starting with '- ': one sentence, one fact (what was done, under which condition, how much, what it shows), ending with its anchor [@block.sentence]; a line that sums up several items (three contributions) cites each of them.",
             u"2. Use only block ids from the source above. {2} means sentence 2, the first sentence is 1; a block with one sentence is cited as [@B037]. Copy numbers and units as printed.",
-            u"3. Write 3 to 6 points per section, up to 10 for long and results sections: data, method conditions, main values and conclusions each get a point. Keep the qualifiers of the source sentence (about, may, some, under ...).",
+            u"3. Write 3 to 6 points per section, up to 10 for long and results sections: data, method conditions, main values and conclusions each get a point. Keep the qualifiers of the source sentence (about, may, some, under ...); when a sentence does not say what it refers to (a training time without the model), do not decide for it: write that the paper leaves it open.",
             u"4. 'summary': one sentence, no anchor. 'link': how this section relates to its neighbours, one sentence. 'role': what this section does in this paper's argument, one sentence in the paper's own terms, not a generic phrase such as 'states the problem'.",
             u"5. The points below are sentences the program picked: rewrite each in your own words (shorter, clearer), or replace it with a more important one.",
         ],
         "several": u"   This step has %d sections: write points, summary and link under each line that starts with '## '.",
         "recap": u"--- Points noted so far (write only from these and from the source you have read) ---",
+        "leads": u"--- Leads the program found (leads only: check them in the paper; numbers that cannot both hold, and wrong numbering or cross-references, go into 'conflicts') ---",
         "card": [
             u"1. Take the eight fields one by one. In the paper: one or two sentences ending with an anchor [@block.sentence]. Not in the paper: keep 'not reported (searched: ...)'. That is the correct answer; do not invent.",
             u"2. 'main findings': 3 to 5 lines starting with '- ', each with object, condition, measure and value (numbers and units as printed), qualifiers kept.",
             u"3. 'key conditions': the method conditions and parameters the conclusions depend on. 'preconditions': the range or assumptions within which the conclusions hold.",
-            u"4. Each limitation starts with [stated by the authors] or [reader's inference] (an inference needs an anchor too).",
+            u"4. Limitations are limits of the study itself (sample, validity of a measure, causal claims, scope); each starts with [stated by the authors] or [reader's inference] (an inference needs an anchor too). A figure that cannot be read is no limitation of the study.",
             u"5. Take anchors from the points above. The content below is the program's pick of sentences: check each field and rewrite it in your own words.",
-            u"6. 'conflicts': numbers or statements the paper gives two ways (a total against the sum of its groups, a table against the text, the abstract against the body), one per line, with both values, the difference and both anchors; keep '- none' when you found none.",
+            u"6. 'conflicts': numbers or statements of the paper that cannot both hold (a total against the sum of its groups, a table against the text, the abstract against the body), one per line, with both values, the difference and both anchors. Two figures that explain each other (950 for training and 50 for validation out of 1000) are no conflict, nor is a task label that does not fit the paper; keep '- none' when you found none.",
             u"7. 'unstated': what a reader needs to reuse the conclusions and the paper does not say (how a sample or group was drawn, the date of the data, the software and settings), one per line, ending with (searched: word1, word2); keep '- none' when there is nothing.",
         ],
         "terms": [
             u"1. One line each, starting with '- ', four columns: - term | aliases | type | one sentence [@block.sentence]. Leave aliases empty when there are none.",
             u"2. type is one of: concept, method, variable, dataset, metric, finding, condition.",
-            u"3. Write the 10 to 15 most important concepts, methods, variables, metrics, datasets and groups. An abbreviation and its full form are one line: one as the term, the other as an alias; other names of the same thing (in either language) join that line.",
+            u"3. Write the 10 to 15 most important concepts, methods, variables, metrics, datasets and groups. An abbreviation and its full form are one line: one as the term, the other as an alias; other names of the same thing (in either language) join that line. Related but different concepts or measures (MAE and RMSE) are not aliases; do not expand an abbreviation the paper does not expand.",
             u"4. The sentence says in your own words what the term means or does in this paper. The lines below come from keywords and abbreviations: check, rewrite, add, remove.",
         ],
         "terms_example": u"   Format (use a real block id): - Fischer-Tropsch synthesis | FTS | method | turns syngas into liquid hydrocarbons [@block.sentence]",
@@ -823,7 +825,7 @@ RULES = {
         "review": u"   This paper looks like a review (ignore this line if it is not): 'data and materials' is what systems, papers and years it covers; 'methods' is how it is organised; "
                   u"'main findings' are the agreements, disagreements and representative numbers; a review runs no experiments, so that is not a limitation.",
         "equation": u"   The source holds equation blocks: the text layer of a formula often loses fractions, roots and indices. Write the formula itself and its number as far as the text and the block confirm it, and say what each variable is; where a sum, product, root or index cannot be read, do not guess the symbol: say in words what it computes and mark it 'reconstructed, check against the paper'. Anchor it to the equation block and the sentence that explains it.",
-        "table": u"   In a table block {2} is row 2 and | separates the cells; cite one row as [@block.row]. Read first how the caption and the table note define the columns, signs and the direction of a difference (for example 'mean difference = group 2 - group 1'); put the key values of a results table (best value, baseline, gain) into the points.",
+        "table": u"   In a table block {2} is row 2 and | separates the cells; cite one row as [@block.row]. Read first how the caption and the table note define the columns, signs and the direction of a difference (for example 'mean difference = group 2 - group 1'); put the key values of a results table (best value, baseline, gain) into the points. Before writing 'best', 'highest' or 'better than', compare every value of that row or column; a percentage in the text that the table's values do not bear out goes into 'conflicts'.",
         "raised": u"   A ^ in the source means the next characters are raised in the paper: 10^5 is ten to the fifth, a ^12 at the end of a word is mostly a citation number.",
         "run": u"--- Now run this one command: the lines between the two %s are this step's content, replace them with yours; think briefly, then run it ---",
         "file": u"--- Now do two things: 1) with the write tool, put the lines between the two rules below (replaced with yours) into the file %s ; 2) run %s ---",
@@ -1047,10 +1049,11 @@ def _print_unit(out, paths, case, index, guide, baseline, unit, shown, shown_dat
         # a section with no prose of its own (mace '5 Results'): its heading is all there is to cite
         parts_only = [item for item in draft["notes"]["sections"] if item.get("_parts_only") and item["sec"] in unit["secs"]]
         for item in parts_only:
-            out.add((u"   %s「%s」没有自己的正文，只有小节：不写要点（标题不是出处）；“概括”写一句它分成哪几部分、各回答什么，“作用”“承接”各一句。"
+            out.add((u"   %s「%s」没有自己的正文，只有小节：要点是导读，每个小节一条，写它回答什么问题、用什么数据或方法，出处用那一小节正文的块号（下面已填好，改写成你的话），不要引用标题，具体数值留给小节自己写；“概括”一句说它分成哪几部分。"
                      if lang == "zh" else
-                     u"   %s '%s' has no text of its own, only sub-sections: write no points (a heading is no evidence); "
-                     u"'summary' says in one sentence what its parts are and what each answers; one sentence each for 'role' and 'link'.")
+                     u"   %s '%s' has no text of its own, only sub-sections: its points are a guide, one per sub-section, saying what it "
+                     u"answers and with which data or method, cited to that sub-section's text (filled in below; rewrite them), never to a "
+                     u"heading; leave the values to the sub-sections. 'summary' says in one sentence what its parts are.")
                     % (item["sec"], clip(item.get("title") or u"", 30)))
         # sub-sections noted on their own (mace '5 Results' repeated what 5.1 and 5.2 said)
         parts = [s for s in index["sections"] if s.get("parent") in unit["secs"] and s["id"] in noted
@@ -1097,6 +1100,16 @@ def _print_unit(out, paths, case, index, guide, baseline, unit, shown, shown_dat
             fixed += sum(len(line) + 1 for line in summary) + len(words["abstract"])
             shown.update(first)
             save_shown(paths, shown, shown_data)
+        if unit["kind"] == "card":
+            # what judges found and the notes missed: '…see Appendix 5.3.3' (mace), two sections numbered 2 (zh-novelty)
+            leads = an_guide.conflict_candidates(index, lang)
+            if leads:
+                out.add(words["leads"])
+                for line in leads:
+                    out.add(u"   - " + line)
+                fixed += len(words["leads"]) + sum(len(line) + 6 for line in leads)
+                shown.update(re.findall(u"@(B\\d+)", u" ".join(leads)))
+                save_shown(paths, shown, shown_data)
         out.add(words["recap"])
         out.add(an_guide.recap(draft, max(1200, min(3200, an_guide.STEP_CHARS - fixed - 300))))
     for line in rules:

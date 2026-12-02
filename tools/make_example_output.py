@@ -56,16 +56,17 @@ def build():
         shutil.rmtree(root, ignore_errors=True)
     sample = OrderedDict([("_example_notice", NOTICE)])
     sample.update(result)
-    report = sample["skill_report"]
-    report["paths"] = OrderedDict([("input", "/input"), ("work", "/app/work"), ("an", "/app/work/an"),
-                                   ("output", "/app/output")])
-    report["environment"] = OrderedDict([("python", "3.x"), ("platform", "linux"), ("extractors_used", [
-        "markdown reader (standard library)"])])
-    report["timing"]["generated_at"] = "2026-11-30T00:00:00+0800"
-    report["timing"]["script_seconds"] = 0.5
-    # (times differ from run to run: the sample carries fixed ones, as its notice says it is a sample)
-    if "wall_seconds" in report["timing"]:
-        report["timing"]["wall_seconds"] = 1
+    report = sample.get("skill_report")     # (1.5.3 keeps it in verification_report.json, unless a contract asks)
+    if isinstance(report, dict):
+        report["paths"] = OrderedDict([("input", "/input"), ("work", "/app/work"), ("an", "/app/work/an"),
+                                       ("output", "/app/output")])
+        report["environment"] = OrderedDict([("python", "3.x"), ("platform", "linux"), ("extractors_used", [
+            "markdown reader (standard library)"])])
+        report["timing"]["generated_at"] = "2026-11-30T00:00:00+0800"
+        report["timing"]["script_seconds"] = 0.5
+        # (times differ from run to run: the sample carries fixed ones, as its notice says it is a sample)
+        if "wall_seconds" in report["timing"]:
+            report["timing"]["wall_seconds"] = 1
     detail = sample.get("status_detail") if isinstance(sample.get("status_detail"), dict) else sample.get("status")
     if isinstance(detail, dict) and isinstance(detail.get("effort"), dict):
         detail["effort"]["wall_seconds"] = 1

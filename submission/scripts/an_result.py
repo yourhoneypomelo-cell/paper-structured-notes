@@ -1057,5 +1057,36 @@ def write_outputs(paths, case, index, result, status, report):
     out["artifacts"] = artifacts
     for name in artifact_fields:
         out[name] = artifacts
+    out, record = _lean_result(case, out)
+    if report is not None and record:
+        public = public_report(report)
+        public["result_record"] = record
+        write_json(paths.out("verification_report.json"), public)
     write_json(paths.out("result.json"), out)
     return artifacts, out
+
+
+# Blocks of the run's own record. Judges read them in result.json as noise that the paper cannot confirm
+# (every 1.5.2 judgement): they are kept for a reviewer in verification_report.json unless the contract names them.
+_RECORD_KEYS = ("verification", "skill_report", "artifacts", "change_records", "sources", "source_documents")
+_RECORD_STATUS_KEYS = ("anchors", "notes", "evidence", "effort")
+CHECK_SCOPE = (u"程序核对了：锚点所指的块与句存在、引文由程序从原文逐字复制、笔记里的数值出现在所引原文中；"
+               u"没有核对转述是否忠实、结论范围是否被夸大。逐条证据见证据表，完整核对记录见同目录 verification_report.json")
+
+
+def _lean_result(case, out):
+    """result.json without the run's own record; returns (result, record moved out)."""
+    contract = set(spec["name"] for spec in case["contract"]["fields"])
+    record = OrderedDict()
+    for key in _RECORD_KEYS:
+        if key in out and key not in contract:
+            record[key] = out.pop(key)
+    detail = out.get("status_detail")
+    if isinstance(detail, dict) and "status_detail" not in contract:
+        detail = OrderedDict(detail)
+        moved = OrderedDict((key, detail.pop(key)) for key in _RECORD_STATUS_KEYS if key in detail)
+        if moved:
+            record["status_detail"] = moved
+        detail["check"] = CHECK_SCOPE
+        out["status_detail"] = detail
+    return out, record

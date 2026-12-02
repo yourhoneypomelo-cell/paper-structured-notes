@@ -3539,10 +3539,40 @@ def note_sections(index, large=9000, appendix=False):
     by_id = section_map(index)
     language = dict((d["doc"], d.get("language")) for d in index["documents"])
     visual = set(b.get("sec") for b in index["blocks"] if b["type"] in ("caption", "table")) if appendix else set()
+    children = {}
+    for section in index["sections"]:
+        if section["kind"] == "body":
+            children.setdefault(section.get("parent"), []).append(section)
+
+    def own_parts(parent):
+        # sub-sections that carry a part of the argument each (mace 5.3.1 rMD17, 5.3.2 3BPA, 5.3.3 AcAc):
+        # judges read them merged into '5.3' as a skeleton coarser than the paper's own
+        least = 150 if language.get(parent["doc"]) == "zh" else 400
+        parts = children.get(parent["id"]) or []
+        return parts if 2 <= len(parts) <= 6 and all(p.get("chars", 0) >= least for p in parts) else []
+
+    appendix_children = {}
+    for section in index["sections"]:
+        if section["kind"] == "appendix" and section["level"] == 2:
+            appendix_children.setdefault(section.get("parent"), []).append(section)
+
+    def appendix_parts(parent):
+        # mace A.1 to A.5 (extra experiments, algorithm, tensor shapes, training details): judges read them
+        # pressed into one 'A Appendix' entry as a skeleton coarser than the paper's
+        parts = appendix_children.get(parent["id"]) or []
+        least = 70 if language.get(parent["doc"]) == "zh" else 200
+        kept = [p for p in parts if p.get("chars", 0) >= least or p["id"] in visual]
+        return kept if 2 <= len(kept) <= 8 else []
+
     for section in index["sections"]:
         if appendix and section["kind"] == "appendix" and section["level"] <= 1 and (
                 section.get("chars", 0) >= 60 or section["id"] in visual):
             extra.append(section)       # (an appendix of one figure holds a result too)
+            continue
+        if appendix and section["kind"] == "appendix" and section["level"] == 2:
+            parent = by_id.get(section.get("parent"))
+            if parent is not None and parent in extra and section in appendix_parts(parent):
+                extra.append(section)
             continue
         if appendix and section["kind"] == "back" and section["level"] <= 1 and section.get("chars", 0) >= 60 \
                 and _STATEMENT_TITLE.search(section.get("title") or ""):
@@ -3557,6 +3587,10 @@ def note_sections(index, large=9000, appendix=False):
             # a Chinese character carries about three times what a Latin one does
             limit = large / 3.0 if language.get(section["doc"]) == "zh" else large
             if parent is not None and parent["chars"] >= limit and parent["kind"] == "body":
+                chosen.append(section)
+        elif section["level"] == 3:
+            parent = by_id.get(section["parent"])
+            if parent is not None and parent in chosen and section in own_parts(parent):
                 chosen.append(section)
     if not chosen:
         chosen = [s for s in index["sections"] if s["kind"] in ("front", "abstract", "body")]

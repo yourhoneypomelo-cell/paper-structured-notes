@@ -25,7 +25,12 @@ _THOUSANDS = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")
 _NUM_STRICT = re.compile(r"(?<![A-Za-z_\d.])(\d+(?:\.\d+)?)(?!\d|\.\d)(\s?[%％‰])?")
 _NUM_LOOSE = re.compile(r"\d+(?:\.\d+)?")
 _LIST_PREFIX = re.compile(u"^\\s*[（(]?\\d{1,2}[.)、）]\\s+")
-_SEC_REF = re.compile(u"[§¶]\\s*\\d+(?:\\.\\d+)*|\\bS\\d+\\b|\\bB\\d{3,5}(?:\\.\\d+)?\\b|\\bE\\d+\\b")
+_SEC_REF = re.compile(u"[§¶]\\s*\\d+(?:\\.\\d+)*|\\bS\\d+\\b|\\bB\\d{3,5}(?:\\.\\d+)?\\b|\\bE\\d+\\b"
+                      # a reference to a part of the paper is no value: '5.1 节', 'Section 5.3.2', 'Table 13', 'Eq. (14)'
+                      u"|第?\\s*\\d+(?:\\.\\d+)*\\s*[节章]"
+                      u"|\\b(?:Sections?|Sec\\.|Chapters?|Appendix|Fig(?:ure)?s?\\.?|Tables?|Tab\\.|Eqs?\\.?|Equations?)\\s*\\(?\\d+(?:\\.\\d+)*\\)?"
+                      u"|[图表式]\\s*[（(]?\\d+(?:[.-]\\d+)?[）)]?"
+                      u"|\\b\\d+\\.\\d+\\.\\d+(?:\\.\\d+)*\\b", re.I)
 _DERIVED = re.compile(u"推算|估算|换算|折合|约合|derived|computed|calculated by the reader|读者计算", re.I)
 _WORD = re.compile(r"[A-Za-z][A-Za-z\-]{3,}")
 _STOP = set("""this that with from have been were which their there these those into than then also such
@@ -278,6 +283,28 @@ class EvidenceBook(object):
         self.blocks = block_map(index)
         self.sections = section_map(index)
         self.entries = OrderedDict()
+        self.floats = self._float_homes(index)
+
+    def _float_homes(self, index):
+        """For each block of a figure or table: (label, section that discusses it) when the text of the section
+        it is printed in does not name it (mace: Figure 2 printed in 5.2, discussed in 5.1)."""
+        from an_guide import _float_blocks, float_owners
+        try:
+            plan = set(s["id"] for s in note_sections(index, appendix=True))
+            named, printed = float_owners(index, plan)
+        except (KeyError, TypeError, ValueError):
+            return {}
+        homes = {}
+        for (doc, label), at in printed.items():
+            caption = index["blocks"][at]
+            talk = named.get((doc, label)) or []
+            here = caption.get("sec")
+            while here and here not in plan:
+                here = (self.sections.get(here) or {}).get("parent")
+            if talk and here not in talk and talk[0] in self.sections:
+                for block in _float_blocks(index["blocks"], at):
+                    homes[block["id"]] = (label, self.sections[talk[0]])
+        return homes
 
     def add(self, block_id, sentences, path, how):
         key = (block_id, tuple(sentences))
@@ -312,12 +339,17 @@ class EvidenceBook(object):
     def locator(self, entry):
         block = self.blocks[entry["block"]]
         section = self.sections.get(block["sec"])
+        home = self.floats.get(block["id"])
+        if home:
+            section = home[1]       # a float stands under the section that discusses it, not where it was printed
         parts = []
         page = page_label(block)
         if page:
             parts.append(page.replace("p", "p.", 1) if page.startswith("p") else page)
         if section is not None and section["kind"] != "front":
             parts.append(u"§%s" % (section["num"] if section.get("num") else short_title(section["title"])))
+        if home and not block.get("label"):
+            parts.append(home[0])
         if block.get("label"):
             parts.append(block["label"])
         elif block["type"] in ("table", "figtext", "equation", "footnote", "title", "heading", "code"):
@@ -362,7 +394,10 @@ class EvidenceBook(object):
                 row["page_end"] = block["page_end"]
             if block.get("line"):
                 row["source_line"] = block["line"]
-            row["section"] = section["title"] if section is not None else None
+            home = self.floats.get(block["id"])
+            row["section"] = home[1]["title"] if home else (section["title"] if section is not None else None)
+            if home and section is not None:
+                row["printed_in"] = section["title"]
             row["paragraph"] = block.get("para")
             row["block"] = entry["block"]
             row["sentences"] = entry["sentences"]

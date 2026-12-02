@@ -348,10 +348,11 @@ def test_a_parent_without_prose_does_not_repeat_the_points_of_its_subsections(ma
     titles = dict((s["id"], s["title"]) for s in case.index()["sections"])
     by_title = dict((titles[item["sec"]], item) for item in noted)
     assert "5.1 Effect of higher order messages" in by_title, list(by_title)
-    import re as _re
-    parent = set(_re.findall(r"@(B\d+)", " ".join(by_title["5 Results"].get("points") or [])))
-    children = set(_re.findall(r"@(B\d+)", " ".join(by_title["5.1 Effect of higher order messages"]["points"]
-                                                   + by_title["5.2 Scaling and cost"]["points"])))
+    # (an evidence row is one sentence: 1.5.3 guides a parent's reader to its parts with their own sentences)
+    import an_guide
+    parent = an_guide._cited(by_title["5 Results"].get("points") or [])
+    children = an_guide._cited(by_title["5.1 Effect of higher order messages"]["points"]
+                               + by_title["5.2 Scaling and cost"]["points"])
     assert not parent & children, (parent, children)
     assert by_title["5 Results"].get("summary") or by_title["5 Results"].get("points"), by_title["5 Results"]
 
