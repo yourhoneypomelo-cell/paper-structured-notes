@@ -149,8 +149,13 @@ def playground(*args):
     return done.returncode, (done.stdout or "") + (done.stderr or "")
 
 
-def check_trace(trace):
-    problems = []
+# The two checks a trace without token and cost data cannot pass. The user accepted that risk for the Cursor
+# session trace (D67, Q13); with --accept-trace-risk they are reported, not blocking.
+RESOURCE_SIGNALS = ("cost_floor", "zero_resource_signals")
+
+
+def check_trace(trace, accept_risk=False):
+    problems, accepted = [], []
     for name, value in gateway_keys():
         if value in io.open(trace, encoding="utf-8", errors="replace").read():
             problems.append("the trace holds %s" % name)
@@ -160,9 +165,13 @@ def check_trace(trace):
     try:
         validation = json.loads(text[found:]).get("validation") or {}
     except ValueError:
-        return problems + ["trace convert gave no report: %s" % text.strip()[:200]]
-    problems += ["trace check: %s" % failure for failure in validation.get("failures") or []]
-    return problems
+        return problems + ["trace convert gave no report: %s" % text.strip()[:200]], accepted
+    for failure in validation.get("failures") or []:
+        if accept_risk and failure.split(":")[0] in RESOURCE_SIGNALS:
+            accepted.append("trace check: %s" % failure)
+        else:
+            problems.append("trace check: %s" % failure)
+    return problems, accepted
 
 
 def check_bundle(trace):
@@ -190,7 +199,10 @@ def check_bundle(trace):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--trace", help="the trajectory file the submission would carry")
+    parser.add_argument("--accept-trace-risk", action="store_true",
+                        help="report, not block, the trace's missing token and cost signals (only on the user's word: D67)")
     args = parser.parse_args()
+    accepted = []
     failed = []
     problems, size = check_resources()
     failed += ["resources: " + p for p in problems]
@@ -202,14 +214,18 @@ def main():
     if not args.trace:
         failed.append("trace: no --trace given")
     else:
-        failed += ["trace: " + p for p in check_trace(args.trace)]
+        problems, accepted = check_trace(args.trace, args.accept_trace_risk)
+        failed += ["trace: " + p for p in problems]
         failed += ["bundle: " + p for p in check_bundle(args.trace)]
+    for line in accepted:
+        print("  accepted risk (D67): " + line)
     if failed:
         print("GATE BLOCKED: %d checks failed" % len(failed))
         for line in failed:
             print("  - " + line)
         return 1
-    print("GATE OK: resources, tests, public link, results of %d cases, trace and bundle" % len(CASES))
+    print("GATE OK: resources, tests, public link, results of %d cases, trace and bundle%s"
+          % (len(CASES), " (trace resource signals accepted as a risk)" if accepted else ""))
     return 0
 
 
