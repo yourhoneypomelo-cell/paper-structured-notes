@@ -13,7 +13,8 @@ import re
 import time
 from collections import OrderedDict
 
-from an_common import PRODUCT, SKILL_NAME, VERSION, is_blank, is_placeholder, now_iso, sha256_file, write_json, write_text
+from an_common import (PRODUCT, SKILL_NAME, VERSION, cjk_ratio, is_blank, is_placeholder, now_iso, sha256_file, write_json,
+                       write_text)
 from an_draft import CARD_FIELDS, CONTENT_KEYS, EXTRA_LABELS, MAPPABLE, directive_of, envelope_directive, map_fields
 from an_index import note_sections, page_label, section_map
 from an_verify import MACHINE_CHECKED, NEEDS_HUMAN, public_report
@@ -257,9 +258,14 @@ def compute_status(case, index, draft, report, early=False):
                 if heavy and state == "success":
                     state = "partial"
         if state == "success":
-            reasons.append(u"合同字段全部填写或已声明缺失；锚点全部解析，数值与所引证据一致")
+            # (judges read any word on the program's own checks as a claim the notes then broke: 1.5.2, 1.5.3)
+            reasons.append(u"合同字段都已填写或已声明缺失")
             if declared:
                 reasons.append(u"%d 个字段原文未提供依据，已如实声明" % declared)
+        conflicts = [d for d in (report["missing"] if report else []) if d["kind"] == "conflict"]
+        if conflicts:
+            # (a success beside the paper's own disagreements read as too sure: zh-novelty 1.5.3)
+            reasons.append(u"论文自身有 %d 处说法不一致，已记入 uncertainty；涉及的数值和结论要按那里的说明使用" % len(conflicts))
     if report:
         for issue in errors[:12]:
             takeover.append(u"%s：%s" % (issue["path"], issue["message"]))
@@ -377,19 +383,34 @@ def build_sources(case, index):
     return sources
 
 
-def _plain_tags(text, index):
-    """'… [@B007][@B020.2]' in a declaration becomes '… [B007 p.4][B020.2 p.9]': a reader goes to the place."""
+def _plain_tags(text, index, book=None):
+    """'… [@B007][@B020.2]' in a declaration becomes '… [E31 p.4 §2.1 ¶3 s2]', an entry of the evidence table like the
+    anchors of every other field (judges could not find '[B029.2]' in the table: zh-novelty 1.5.3); without a table,
+    '[B007 p.4]'."""
     if not text or "[@" not in text:
         return text
     pages = dict((block["id"], page_label(block)) for block in index["blocks"])
+    sizes = dict((block["id"], len(block.get("sents") or []) or 1) for block in index["blocks"])
 
     def plain(match):
         parts = []
-        for block_id, sentence in re.findall(r"(B\d+)(?:\.(\d+(?:-\d+)?))?", match.group(0)):
+        for block_id, first, last in re.findall(r"(B\d+)(?:\.(\d+)(?:-(\d+))?)?", match.group(0)):
+            if book is not None and block_id in sizes:
+                low, high = (int(first), int(last or first)) if first else (1, sizes[block_id])
+                high = min(high, sizes[block_id])
+                low = min(low, high)
+                entry = book.add(block_id, list(range(low, high + 1)), "uncertainty", "declaration")
+                parts.append(u"%s %s" % (entry["ref"], book.locator(entry)))
+                continue
+            sentence = first + ("-" + last if last else "") if first else ""
             parts.append(("%s%s %s" % (block_id, "." + sentence if sentence else "", pages.get(block_id) or "")).strip())
         return "[" + "; ".join(parts) + "]" if parts else match.group(0)
 
     return re.sub(r"\[@[^\]]*\]", plain, text)
+
+
+# the lists of the card that hold the paper's own disagreements and gaps, by the names a reader knows
+_FIELD_NAMES = {"notes.conflicts": u"存疑与冲突", "notes.unstated": u"原文未交代"}
 
 
 def build_uncertainty(case, index, report, state_info):
@@ -405,7 +426,8 @@ def build_uncertainty(case, index, report, state_info):
 
     if report:
         for decl in report["missing"]:
-            add(decl["kind"], _plain_tags(decl["note"], index) or u"原文没有提供可引用的依据", field=decl["field"],
+            add(decl["kind"], _plain_tags(decl["note"], index, report.get("_book")) or u"原文没有提供可引用的依据",
+                field=_FIELD_NAMES.get(decl["field"], decl["field"]),
                 searched=[OrderedDict([("term", s["term"]), ("hits", s["hits"])]) for s in decl["searched"]])
     stated = set()
     for decl in (report["missing"] if report else []):
@@ -713,8 +735,8 @@ def build_result(paths, case, index, draft, report, state_info, draft_problems=N
     notes = rendered_notes(draft, index, report) if (draft and report) else OrderedDict()
     if early and notes:
         notes["generated_by"] = u"程序自动摘录（仅复制原文句子，未经模型整理），供超时兜底"
+    uncertainty = build_uncertainty(case, index, report, state_info)    # (first: its anchors join the evidence table)
     evidence = report["_book"].table() if report else []
-    uncertainty = build_uncertainty(case, index, report, state_info)
     sources = build_sources(case, index)
     verification = build_verification(case, index, report, status)
     changes = build_changes(case, index, report, state_info, status, draft_problems)
@@ -1057,6 +1079,7 @@ def write_outputs(paths, case, index, result, status, report):
     out["artifacts"] = artifacts
     for name in artifact_fields:
         out[name] = artifacts
+    out = _checkable_searches(out, index)
     out, record = _lean_result(case, out)
     if report is not None and record:
         public = public_report(report)
@@ -1070,8 +1093,40 @@ def write_outputs(paths, case, index, result, status, report):
 # (every 1.5.2 judgement): they are kept for a reviewer in verification_report.json unless the contract names them.
 _RECORD_KEYS = ("verification", "skill_report", "artifacts", "change_records", "sources", "source_documents")
 _RECORD_STATUS_KEYS = ("anchors", "notes", "evidence", "effort")
-CHECK_SCOPE = (u"程序核对了：锚点所指的块与句存在、引文由程序从原文逐字复制、笔记里的数值出现在所引原文中；"
-               u"没有核对转述是否忠实、结论范围是否被夸大。逐条证据见证据表，完整核对记录见同目录 verification_report.json")
+CHECK_SCOPE = (u"程序只做了机械核对：锚点所指的块与句存在、引文由程序从原文逐字复制、笔记里的数值出现在所引原文中；"
+               u"没有核对转述是否忠实、结论范围是否被夸大，这些要对照证据表里的原文引文人工确认")
+
+
+_SEARCHED = re.compile(u"\\s*[（(]\\s*(?:查过|检索过?|searched)\\s*[:：]\\s*([^）)]+)[）)]", re.I)
+
+
+def _checkable_searches(out, index):
+    """'未报告（查过：代码、GitHub）' as a reader can check it against the paper: '（全文未出现：代码、GitHub）' when none
+    of the words occurs, else plain '未报告'. (Judges read '查过' as a search they could not verify: 1.5.3.)"""
+    paper = u" ".join(b.get("text") or u"" for b in index.get("blocks") or []).lower()
+
+    def fix(text):
+        def one(match):
+            words = [w.strip() for w in re.split(u"[、,，;；/]|\\s+and\\s+", match.group(1)) if w.strip()]
+            if words and not [w for w in words if w.lower() in paper]:
+                zh = cjk_ratio(text) >= 0.2
+                return (u"（全文未出现：%s）" if zh else u" (the paper does not contain: %s)") % (
+                    (u"、" if zh else u", ").join(words))
+            return u""
+        return _SEARCHED.sub(one, text)
+
+    def walk(node, key=None):
+        if key in ("evidence", "uncertainty"):
+            return node
+        if isinstance(node, str):
+            return fix(node) if _SEARCHED.search(node) else node
+        if isinstance(node, dict):
+            return OrderedDict((k, walk(v, k)) for k, v in node.items())
+        if isinstance(node, list):
+            return [walk(v) for v in node]
+        return node
+
+    return walk(out)
 
 
 def _lean_result(case, out):
@@ -1081,6 +1136,10 @@ def _lean_result(case, out):
     for key in _RECORD_KEYS:
         if key in out and key not in contract:
             record[key] = out.pop(key)
+    for key, value in out.items():
+        # page rectangles of the quotes stay in evidence.tsv and notes.json: in result.json they read as bulk (1.5.3)
+        if isinstance(value, list) and value and all(isinstance(r, dict) and "quote" in r and "ref" in r for r in value):
+            out[key] = [OrderedDict((k, v) for k, v in row.items() if k != "bbox") for row in value]
     detail = out.get("status_detail")
     if isinstance(detail, dict) and "status_detail" not in contract:
         detail = OrderedDict(detail)

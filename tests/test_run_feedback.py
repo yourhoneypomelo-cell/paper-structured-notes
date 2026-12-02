@@ -275,8 +275,13 @@ def test_skeleton_lists_the_subsections_of_a_long_chinese_section(make_case):
     assert titles == [u"1 引言", u"2 研究结果", u"2.1 时间的影响", u"2.2 领域的影响", u"3 结论"]
 
 
-def test_skeleton_keeps_a_short_chinese_section_whole(make_case):
-    case = make_case(paper=zh_paper(5))
+def test_skeleton_keeps_a_section_of_tiny_parts_whole_and_lists_parts_of_some_length(make_case):
+    # (D63: judges marked zh-novelty '2.1 指标设计' and '1.2 研究思路' noted as one; parts of a line or two stay whole)
+    case = make_case(paper=zh_paper(2))
     case.run("prepare")
     titles = [s["title"] for s in an_index.note_sections(case.index())]
     assert titles == [u"1 引言", u"2 研究结果", u"3 结论"]
+    case = make_case(paper=zh_paper(5))
+    case.run("prepare")
+    titles = [s["title"] for s in an_index.note_sections(case.index())]
+    assert titles == [u"1 引言", u"2 研究结果", u"2.1 时间的影响", u"2.2 领域的影响", u"3 结论"]

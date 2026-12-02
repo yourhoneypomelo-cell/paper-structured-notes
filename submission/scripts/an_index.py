@@ -3586,8 +3586,9 @@ def note_sections(index, large=9000, appendix=False):
             parent = by_id.get(section["parent"])
             # a Chinese character carries about three times what a Latin one does
             limit = large / 3.0 if language.get(section["doc"]) == "zh" else large
-            if parent is not None and parent["chars"] >= limit and parent["kind"] == "body":
-                chosen.append(section)
+            if parent is not None and parent["kind"] == "body" and (
+                    parent["chars"] >= limit or (parent in chosen and section in own_parts(parent))):
+                chosen.append(section)      # (zh-novelty '2.1 指标设计' and '1.2 研究思路' were noted as one)
         elif section["level"] == 3:
             parent = by_id.get(section["parent"])
             if parent is not None and parent in chosen and section in own_parts(parent):

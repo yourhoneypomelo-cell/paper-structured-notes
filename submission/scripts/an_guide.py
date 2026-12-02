@@ -473,6 +473,10 @@ def _roadmap_point(index, part, lang, taken=()):
 _COUNT = re.compile(u"(?<![\\d.,])(\\d{1,3}(?:,\\d{3})+|\\d{3,7})(?![\\d.,]\\d)\\s*(?:篇|个|例|名|份|条|项|人|家|件|"
                     u"configurations?|papers?|articles?|samples?|participants?|patients?|structures?|molecules?|"
                     u"records?|cases?|subjects?|documents?|publications?|respondents?)", re.I)
+_COUNT_HEAD = re.compile(u"样本量|样本数|样本|篇数|论文数|数量|人数|例数|^\\s*[Nn]\\s*$|count|sample|size|papers|number of", re.I)
+_REF_TABLE = re.compile(u"(?:Table|Tab\\.|表)\\s*(\\d{1,2})")
+_PERCENT_CLAIM = re.compile(u"\\d+(?:\\.\\d+)?\\s*[%％]")
+_COMPARE = re.compile(u"outperform|better|lower|higher|improv|reduc|exceed|faster|优于|提高|降低|减少|高于|低于", re.I)
 _PART_REF = re.compile(u"(?:\\b(?:Appendix|Section|Sec\\.)\\s*|附录\\s*|§\\s*|第\\s*)([A-Z]?\\d*(?:\\.\\d+)*[A-Z]?)(?:\\s*节)?",
                        re.I)
 
@@ -494,6 +498,18 @@ def conflict_candidates(index, lang="zh", limit=6):
             counts += [(v, block, number, total) for v in found]
             if 2 <= len(found) <= 6:
                 sums.append((sum(found), found, block, number, total))
+    for block in index["blocks"]:
+        # a column of group sizes in a table (zh-novelty appendix A: 10008 + 7077 + 2939 = 20024, the text 20184)
+        if block["type"] != "table" or len(block.get("sents") or []) < 3:
+            continue
+        rows = [[cell.strip() for cell in block["text"][s:e].split("|")] for s, e in block["sents"]]
+        for col, head in enumerate(rows[0]):
+            if not _COUNT_HEAD.search(head):
+                continue
+            values = [row[col] for row in rows[1:] if col < len(row)]
+            numbers = [int(v.replace(",", "")) for v in values if re.match(u"^\\d{2,7}$|^\\d{1,3}(?:,\\d{3})+$", v)]
+            if 2 <= len(numbers) <= 12 and len(numbers) == len([v for v in values if v]) and len(set(numbers)) > 1:
+                sums.append((sum(numbers), numbers, block, 2, len(rows)))
     stated = {}
     for value, block, number, total in counts:
         stated.setdefault(value, (block, number, total))
@@ -503,8 +519,23 @@ def conflict_candidates(index, lang="zh", limit=6):
         near = [v for v in stated if v != whole and v not in parts and abs(v - whole) <= 0.05 * v and v >= 100]
         if near:
             other = stated[near[0]]
+            where = (u"[@%s.%d-%d]" % (block["id"], number, total) if block["type"] == "table" else tag(block, number, total))
             out.append((u"%s = %d %s，与另一处的 %d %s 相差 %d" if lang == "zh" else u"%s = %d %s, against %d %s elsewhere: a difference of %d")
-                       % ("+".join(str(p) for p in parts), whole, tag(block, number, total), near[0], tag(*other), abs(near[0] - whole)))
+                       % ("+".join(str(p) for p in parts), whole, where, near[0], tag(*other), abs(near[0] - whole)))
+    percent_leads = 0
+    for block in index["blocks"]:
+        # a percentage the text derives from a table (mace 5.3.2: 'by 40%' where Table 2 gives 7.8 against 16.3)
+        if block["type"] not in TEXT_TYPES or percent_leads >= 2:
+            continue
+        table = _REF_TABLE.search(block["text"])
+        if not table:
+            continue
+        for number, text, total in _sentences(block):
+            if _PERCENT_CLAIM.search(text) and _COMPARE.search(text) and percent_leads < 2:
+                percent_leads += 1
+                out.append((u"正文的百分比要对照表 %s 的数核对：“%s” %s" if lang == "zh"
+                            else u"Check the percentage against the values of Table %s: '%s' %s")
+                           % (table.group(1), _clip(text, 120), tag(block, number, total)))
     numbers = {}
     for section in index["sections"]:
         num = section_number(section.get("title") or u"", appendix=section["kind"] == "appendix")

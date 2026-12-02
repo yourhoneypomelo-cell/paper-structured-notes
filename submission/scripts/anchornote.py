@@ -404,8 +404,8 @@ def cmd_prepare(args):
         out.add(u"FORMULAS: 本文有 %d 个公式块，文字层可能丢失分式、根号和上下标的结构；遇到公式的那一步会说明怎么记。" % equations)
     if equations and not guided:
         out.add(u"FORMULAS: 本文有 %d 个公式块。公式的文字层常丢失分式、根号、上下标的结构（三次根号下的分式会读成一串"
-                u"符号）：笔记里写出能从正文和公式块确认的公式本体、编号和变量含义，读不全的部分注明“据原文重建，需核对”，"
-                u"出处用公式块和解释它的正文句。" % equations)
+                u"符号）：结构读得全时笔记里写出公式本体和变量含义；读不全时不写成可计算的式子，用文字说明各部分算什么，"
+                u"注明“文字层缺失结构，精确形式需看原文版面”；出处用公式块和解释它的正文句。" % equations)
 
     if not guided:
         if index["blocks"]:
@@ -777,7 +777,7 @@ RULES = {
         ],
         "review": u"   本文看起来是综述（你读下来不是，就忽略这一行）：“数据与材料”写综述了哪些体系、文献和年代；“方法”写综述怎么分类组织；"
                   u"“主要发现”写各方向的共识、分歧和代表性数值；综述不做实验，不要把“没有做实验”写成局限。",
-        "equation": u"   原文里有 equation 块：公式的文字层常丢失分式、根号、上下标。要点里写出公式本体和编号（按正文和公式块能确认的形式），逐个说明变量；求和、连乘、根号、上下标的结构读不清时不要猜符号，用文字说明它算什么，并写“据原文重建，需对照原文核对”。出处用公式块和解释它的正文句。",
+        "equation": u"   原文里有 equation 块：公式的文字层常丢失分式、根号、上下标。结构读得全时，要点里写出公式本体，逐个说明变量；求和、连乘、根号、分式的结构读不全时，不要写成可以直接计算的式子，用文字说明分子、分母和各变量各算什么，写明“文字层缺失结构，精确形式需看原文版面”，并在“存疑与冲突”里记一条。版面上散落的数字不要当成公式编号。出处用公式块和解释它的正文句。",
         "table": u"   table 块里 {2} 是第 2 行，| 分隔单元格；引用表格的某一行写 [@块号.行号]。先看表题和表注对列、符号和差值方向的定义（如“均差=组2−组1”），按定义写；结果表的关键数值（最优值、对比基线、提升幅度）写进要点。写“最高”“最优”“优于”之前，把同一行或同一列的数逐个比一遍；正文说的百分比和按表算出的不一致，就写进“存疑与冲突”。",
         "raised": u"   原文里的 ^ 表示后面的字符在原文里是上标：10^5 是 10 的 5 次方，词尾的 ^12 多是引文号。",
         "run": u"--- 现在运行下面这一条命令：两行 %s 之间是这一步的内容，改成你写的；思考从简，直接运行 ---",
@@ -824,7 +824,7 @@ RULES = {
         ],
         "review": u"   This paper looks like a review (ignore this line if it is not): 'data and materials' is what systems, papers and years it covers; 'methods' is how it is organised; "
                   u"'main findings' are the agreements, disagreements and representative numbers; a review runs no experiments, so that is not a limitation.",
-        "equation": u"   The source holds equation blocks: the text layer of a formula often loses fractions, roots and indices. Write the formula itself and its number as far as the text and the block confirm it, and say what each variable is; where a sum, product, root or index cannot be read, do not guess the symbol: say in words what it computes and mark it 'reconstructed, check against the paper'. Anchor it to the equation block and the sentence that explains it.",
+        "equation": u"   The source holds equation blocks: the text layer of a formula often loses fractions, roots and indices. Write the formula itself when its structure reads whole, and say what each variable is; when a sum, product, root or fraction cannot be read, do not write a formula one could compute with: say in words what the numerator, the denominator and each variable are, write 'the text layer lost the structure; see the page for the exact form', and add a line to 'conflicts'. Do not take a stray number of the layout for an equation number. Anchor it to the equation block and the sentence that explains it.",
         "table": u"   In a table block {2} is row 2 and | separates the cells; cite one row as [@block.row]. Read first how the caption and the table note define the columns, signs and the direction of a difference (for example 'mean difference = group 2 - group 1'); put the key values of a results table (best value, baseline, gain) into the points. Before writing 'best', 'highest' or 'better than', compare every value of that row or column; a percentage in the text that the table's values do not bear out goes into 'conflicts'.",
         "raised": u"   A ^ in the source means the next characters are raised in the paper: 10^5 is ten to the fifth, a ^12 at the end of a word is mostly a citation number.",
         "run": u"--- Now run this one command: the lines between the two %s are this step's content, replace them with yours; think briefly, then run it ---",

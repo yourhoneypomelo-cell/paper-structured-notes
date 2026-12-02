@@ -62,11 +62,41 @@ def test_result_json_leaves_the_run_s_own_record_to_the_verification_report(make
     for key in ("verification", "skill_report", "artifacts", "change_records"):
         assert key not in lean, key
     detail = lean["status_detail"]
-    assert "anchors" not in detail and "effort" not in detail and u"verification_report.json" in detail["check"], detail
-    assert u"没有核对转述是否忠实" in detail["check"]
+    # (a judge sees result.json alone: a file it cannot open read as an unsupported claim, zh-novelty 1.5.3)
+    assert "anchors" not in detail and "effort" not in detail and u"verification_report.json" not in detail["check"], detail
+    assert u"机械核对" in detail["check"] and u"没有核对转述是否忠实" in detail["check"]
+    assert not [r for r in detail["reasons"] if u"锚点全部解析" in r], detail["reasons"]
     with io.open(os.path.join(case.out, "verification_report.json"), encoding="utf-8") as handle:
         record = json.load(handle)["result_record"]
     assert "verification" in record and "skill_report" in record and "anchors" in record["status_detail"], list(record)
+
+
+def test_a_declared_search_reads_as_something_the_paper_can_confirm():
+    """zh-novelty 1.5.3: '未报告（查过：GitHub、代码仓库…）' read as a search the judge could not verify."""
+    from an_result import _checkable_searches
+    index = {"blocks": [{"text": u"本文提供在线计算工具 http://ke.example.org，供读者计算知识离心度。"}]}
+    out = _checkable_searches({"code": u"未报告（查过：GitHub、代码仓库）", "tool": u"未报告（查过：在线、GitHub）",
+                               "evidence": [{"quote": u"（查过：x）"}]}, index)
+    assert out["code"] == u"未报告（全文未出现：GitHub、代码仓库）", out
+    assert out["tool"] == u"未报告", "a word the paper has proves the search said nothing"
+    assert out["evidence"][0]["quote"] == u"（查过：x）"
+
+
+def test_leads_check_a_column_of_group_sizes_and_a_percentage_against_its_table():
+    """zh-novelty: appendix A gives 10008, 7077, 2939 (20024) in a table; mace 5.3.2: 'by 40%' against Table 2."""
+    import an_guide
+    table = u"组别 | 样本量 | 香农指数\n荣誉组 | 10008 | 1.099\n影响力组 | 7077 | 1.278\n零被引组 | 2939 | 1.214"
+    rows, start = [], 0
+    for line in table.split("\n"):
+        rows.append([start, start + len(line)])
+        start += len(line) + 1
+    blocks = [_blk("B029", "S1", u"在删除参考文献为0 的论文后，三组论文合计20184 篇。"),
+              dict(_blk("B088", "S2", table, kind="table"), sents=rows),
+              _blk("B084", "S1", u"The errors are shown in Table 2. MACE outperforms BOTNet by 40% on energies.")]
+    leads = an_guide.conflict_candidates(_index([_sec("S1", u"2 结果"), _sec("S2", u"附录A", kind="appendix")], blocks,
+                                                language="zh"))
+    assert any(u"10008+7077+2939 = 20024 [@B088.2-4]" in line and u"20184" in line for line in leads), leads
+    assert any(u"表 2" in line and u"40%" in line for line in leads), leads
 
 
 def test_a_cut_at_a_clause_ends_with_a_full_stop():

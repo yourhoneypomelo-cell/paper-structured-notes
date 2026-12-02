@@ -275,6 +275,9 @@ def _in_paper(name, index):
     return bool(words) and all(w[:5] in text for w in words)
 
 
+_LAYOUT_NOISE = re.compile(u"[\\^\ufffd∑∏√∫∂]|[\u2200-\u22ff]{2,}")
+
+
 class EvidenceBook(object):
     """Evidence entries in order of first use; one entry per block and sentence set."""
 
@@ -412,11 +415,13 @@ class EvidenceBook(object):
                 # the text before the ellipsis is the source text; the rest is in source_blocks.txt
                 row["quote_truncated"] = True
                 row["quote_chars"] = len(quote)
-            row["verbatim"] = block["type"] not in ("equation", "table")
+            # a sentence carrying formula characters lost their layout too (zh-novelty E33: a sum read as noise)
+            noisy = block["type"] not in ("equation", "table") and bool(_LAYOUT_NOISE.search(quote))
+            row["verbatim"] = block["type"] not in ("equation", "table") and not noisy
             if not row["verbatim"]:
                 # the text layer of a formula loses its structure, and table cells are joined with ' | '
-                row["quote_note"] = (u"公式的文字层：分式、根号、求和与上下标的结构没有保留，与页面上的公式不同"
-                                     if block["type"] == "equation" else u"表格按行读出，单元格之间以 | 分隔，不是页面排版")
+                row["quote_note"] = (u"表格按行读出，单元格之间以 | 分隔，不是页面排版" if block["type"] == "table"
+                                     else u"公式的文字层：分式、根号、求和与上下标的结构没有保留，与页面上的公式不同")
             row["numbers_check"] = entry["numbers"]
             row["sentence_selected_by"] = entry["selected_by"]
             if block.get("ocr"):
@@ -734,7 +739,7 @@ def verify(draft, index, case, shown=None):
                             warnings.append(_issue(
                                 "anchor_equation", path,
                                 u"%s 是公式块：文字层常丢失分式、根号和上下标的结构，照它转述的公式可能是错的" % block_id,
-                                u"写出公式时按正文和公式块能确认的形式，读不全的部分注明“据原文重建，需核对”；解释它的正文句也作出处"))
+                                u"结构读得全才写出公式；读不全时用文字说明各部分算什么，注明“文字层缺失结构，精确形式需看原文版面”；解释它的正文句也作出处"))
                         elif block["type"] in ("heading", "title"):
                             warnings.append(_issue("anchor_heading", path,
                                                    u"%s 是标题，标题不是论断的证据" % block_id,

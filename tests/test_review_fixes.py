@@ -415,8 +415,9 @@ def test_evidence_rows_say_where_on_the_page_the_quote_stands(make_case):
     assert case.run("check")[0] == 0
     case.run("finalize")
     row = case.result()["evidence"][0]
-    assert row["page"] == 1
-    assert row["bbox"] == case.block("conversion reached 87.5%")["boxes"], "the rectangle of the block the quote is in"
+    assert row["page"] == 1 and "bbox" not in row, "D64: the rectangles stay out of result.json"
+    full = json.load(open(os.path.join(case.out, "notes.json"), encoding="utf-8"))["evidence"][0]
+    assert full["bbox"] == case.block("conversion reached 87.5%")["boxes"], "the rectangle of the block the quote is in"
     table = open(os.path.join(case.out, "evidence.tsv"), encoding="utf-8").read().splitlines()
     assert "bbox" in table[0].split("\t")
 
@@ -600,9 +601,10 @@ def test_prepare_warns_once_when_the_paper_has_formula_blocks(make_case):
     assert out.count("FORMULAS:") == 1
     # how to note a formula is said in the step that shows one, and by prepare for a hand-written draft
     code, step = case.run("step")
-    assert "equation" in step and u"写出公式本体" in step and u"需对照原文核对" in step
+    # (D65: a formula whose structure is lost is described in words, not handed over as a reconstruction)
+    assert "equation" in step and u"写出公式本体" in step and u"精确形式需看原文版面" in step
     code, manual = case.run("prepare", "--manual")
-    assert manual.count("FORMULAS:") == 1 and u"公式本体" in manual and u"需核对" in manual
+    assert manual.count("FORMULAS:") == 1 and u"公式本体" in manual and u"精确形式需看原文版面" in manual
 
 
 # ----------------------------------------------------------------------------- formulas among the text

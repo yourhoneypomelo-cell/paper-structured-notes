@@ -131,8 +131,15 @@ def test_a_conflict_in_the_result_names_block_and_page(make_case):
                              "note": u"正文合计 20184 篇与附录三组之和 20024 篇不一致 " + tag}]})
     code, out = case.run("finalize")
     assert code == 0, out[-600:]
-    found = [u for u in case.result()["uncertainty"] if u["kind"] == "conflict" and u"20024" in u["detail"]]
-    assert found and "[@" not in found[0]["detail"] and u"B0" in found[0]["detail"], case.result()["uncertainty"]
+    result = case.result()
+    found = [u for u in result["uncertainty"] if u["kind"] == "conflict" and u"20024" in u["detail"]]
+    assert found and "[@" not in found[0]["detail"], result["uncertainty"]
+    # (D64: the place is an entry of the evidence table, with block and page, like every other anchor)
+    import re as _re
+    ref = _re.search(r"\[(E\d+) ", found[0]["detail"])
+    rows = dict((row["ref"], row) for row in result["evidence"])
+    row = rows[ref.group(1)] if ref else {}
+    assert row.get("block") == case.block(u"20184")["id"] and (row.get("page") or row.get("source_line")), (found, row)
 
 
 def test_the_formula_rule_asks_for_the_formula():
