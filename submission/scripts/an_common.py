@@ -14,7 +14,7 @@ import tempfile
 import time
 import unicodedata
 
-VERSION = "1.5.4"
+VERSION = "1.5.5"
 # The name in the frontmatter of SKILL.md. The contest installs the Skill in a folder called weekly-skill,
 # and the Agent Skills specification asks the name to match the folder (docs/specification: 'Must match
 # the parent directory name'). The product is AnchorNote; its repository is paper-structured-notes.

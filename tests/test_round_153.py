@@ -71,6 +71,30 @@ def test_result_json_leaves_the_run_s_own_record_to_the_verification_report(make
     assert "verification" in record and "skill_report" in record and "anchors" in record["status_detail"], list(record)
 
 
+def test_result_json_keeps_a_short_evidence_row_on_one_line(ready_case):
+    """1.5.4 on mace: 151 KB, the evidence table 81% of it; a judge given the head saw it cut and the JSON broken (D66)."""
+    case = ready_case
+    case.run("finalize")
+    raw = io.open(os.path.join(case.out, "result.json"), encoding="utf-8").read()
+    lean = case.lean_result()
+    rows = lean["evidence"]
+    assert rows and all(set(r) <= set(["ref", "locator", "document", "page", "source_line", "block", "quote", "used_in",
+                                        "quote_truncated", "verbatim", "quote_note"]) for r in rows), rows[0]
+    assert all(len(r["quote"]) <= 301 for r in rows)
+    assert all(u'  {"ref": "%s"' % r["ref"] in raw for r in rows), "one row per line"
+    full = json.load(io.open(os.path.join(case.out, "notes.json"), encoding="utf-8"))["evidence"]
+    assert "sentence_selected_by" in full[0] and "section" in full[0], "the whole row stays in notes.json"
+
+
+def test_anchors_written_as_see_or_bare_become_standard_anchors():
+    """mace 1.5.4: the summary kept '[见 @B009.3]', which nothing resolved."""
+    import an_guide
+    line = u"概述：做法见下 [见 @B009.3]，结果（见 @B044.2-3）；另见 @B216.1，已有 [@B010; @B011.2] 不动。"
+    out = an_guide._standard_tags(line)
+    assert u"[@B009.3]" in out and u"[@B044.2-3]" in out and u"[@B216.1]" in out, out
+    assert u"[@B010; @B011.2]" in out and u"[[@" not in out, out
+
+
 def test_a_declared_search_reads_as_something_the_paper_can_confirm():
     """zh-novelty 1.5.3: '未报告（查过：GitHub、代码仓库…）' read as a search the judge could not verify."""
     from an_result import _checkable_searches

@@ -1199,12 +1199,32 @@ def _missing_note(value):
     return (value.strip() or u"未报告") if _UNREPORTED.match(value.strip()) else None
 
 
+_SEE_TAG = re.compile(u"[\\[（(]\\s*(?:见|参见|see)\\s*@(B\\d+(?:\\.\\d+(?:-\\d+)?)?)\\s*[\\]）)]", re.I)
+_BARE_TAG = re.compile(u"@(B\\d{3,5}(?:\\.\\d+(?:-\\d+)?)?)\\b")
+_TAG_GROUP_TEXT = re.compile(u"\\[@[^\\]]*\\]")
+
+
+def _standard_tags(line):
+    """'[见 @B009.3]', '（见 @B009.3）' and a bare '@B009.3' as the anchor '[@B009.3]' (mace 1.5.4: the summary kept
+    '[见 @B009.3]', which nothing resolved). Anchors already in brackets are left as they are."""
+    line = _SEE_TAG.sub(lambda m: u"[@%s]" % m.group(1), line)
+    kept = []
+
+    def hold(match):
+        kept.append(match.group(0))
+        return u"\u0000%d\u0000" % (len(kept) - 1)
+
+    line = _TAG_GROUP_TEXT.sub(hold, line)
+    line = _BARE_TAG.sub(lambda m: u"[@%s]" % m.group(1), line)
+    return re.sub(u"\u0000(\\d+)\u0000", lambda m: kept[int(m.group(1))], line)
+
+
 def parse_unit(text, unit, case=None):
     """Read a unit file. Returns (content, remarks): content as the draft holds it, remarks on what was ignored."""
     text = text.replace(u"\ufeff", u"").replace("\r\n", "\n")
     lines = [line for line in text.split("\n") if line.strip() and not line.strip().startswith(("```", "---"))]
     # (a unit written to a file may carry the command line and the end mark of the here-document)
-    lines = [_FIX_MARK.sub(u"", line) for line in lines if line.strip() != END_MARK and "anchornote.py" not in line]
+    lines = [_standard_tags(_FIX_MARK.sub(u"", line)) for line in lines if line.strip() != END_MARK and "anchornote.py" not in line]
     remarks = []
     seen, kept, repeated = set(), [], 0
     for line in lines:

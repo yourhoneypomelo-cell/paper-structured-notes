@@ -414,7 +414,7 @@ def test_evidence_rows_say_where_on_the_page_the_quote_stands(make_case):
     case.draft({"contract": {"summary": u"513 K 下转化率为 87.5% " + case.sentence_tag("conversion reached 87.5%")}})
     assert case.run("check")[0] == 0
     case.run("finalize")
-    row = case.result()["evidence"][0]
+    row = case.lean_result()["evidence"][0]
     assert row["page"] == 1 and "bbox" not in row, "D64: the rectangles stay out of result.json"
     full = json.load(open(os.path.join(case.out, "notes.json"), encoding="utf-8"))["evidence"][0]
     assert full["bbox"] == case.block("conversion reached 87.5%")["boxes"], "the rectangle of the block the quote is in"

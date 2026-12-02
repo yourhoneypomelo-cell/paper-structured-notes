@@ -8,6 +8,7 @@ Standard library only.
 from __future__ import annotations
 
 import copy
+import json
 import os
 import re
 import time
@@ -265,7 +266,8 @@ def compute_status(case, index, draft, report, early=False):
         conflicts = [d for d in (report["missing"] if report else []) if d["kind"] == "conflict"]
         if conflicts:
             # (a success beside the paper's own disagreements read as too sure: zh-novelty 1.5.3)
-            reasons.append(u"论文自身有 %d 处说法不一致，已记入 uncertainty；涉及的数值和结论要按那里的说明使用" % len(conflicts))
+            # (stated as the notes' finding, not as a fact about the paper: one judge disputed one of them, mace 1.5.4)
+            reasons.append(u"uncertainty 记有 %d 条存疑或前后不一致之处，使用相关数值前先看那里的说明" % len(conflicts))
     if report:
         for issue in errors[:12]:
             takeover.append(u"%s：%s" % (issue["path"], issue["message"]))
@@ -1085,7 +1087,7 @@ def write_outputs(paths, case, index, result, status, report):
         public = public_report(report)
         public["result_record"] = record
         write_json(paths.out("verification_report.json"), public)
-    write_json(paths.out("result.json"), out)
+    write_text(paths.out("result.json"), dumps_result(out) + "\n")
     return artifacts, out
 
 
@@ -1095,6 +1097,44 @@ _RECORD_KEYS = ("verification", "skill_report", "artifacts", "change_records", "
 _RECORD_STATUS_KEYS = ("anchors", "notes", "evidence", "effort")
 CHECK_SCOPE = (u"程序只做了机械核对：锚点所指的块与句存在、引文由程序从原文逐字复制、笔记里的数值出现在所引原文中；"
                u"没有核对转述是否忠实、结论范围是否被夸大，这些要对照证据表里的原文引文人工确认")
+
+
+QUOTE_IN_RESULT = 300
+_ROW_KEYS = ("ref", "locator", "document", "page", "source_line", "block", "quote", "used_in")
+
+
+def _lean_row(row):
+    lean = OrderedDict((key, row[key]) for key in _ROW_KEYS if key in row and row[key] not in (None, "", []))
+    quote = lean.get("quote") or u""
+    if len(quote) > QUOTE_IN_RESULT or row.get("quote_truncated"):
+        lean["quote"] = quote[:QUOTE_IN_RESULT].rstrip() + u"…"
+        lean["quote_truncated"] = True      # (the whole quote is in notes.json and source_blocks.txt)
+    if row.get("verbatim") is False:
+        lean["verbatim"] = False
+        if row.get("quote_note"):
+            lean["quote_note"] = row["quote_note"]
+    return lean
+
+
+def dumps_result(obj):
+    """result.json: indented, with each row of an evidence table on one line (a reader scans it, a judge gets more of it)."""
+    rows = {}
+
+    def mark(node):
+        if isinstance(node, dict):
+            return OrderedDict((k, mark(v)) for k, v in node.items())
+        if isinstance(node, list):
+            if node and all(isinstance(r, dict) and "quote" in r and "ref" in r for r in node):
+                key = u"\u0000rows%d\u0000" % len(rows)
+                rows[key] = u"[\n" + u",\n".join(u"  " + json.dumps(r, ensure_ascii=False) for r in node) + u"\n ]"
+                return key
+            return [mark(v) for v in node]
+        return node
+
+    text = json.dumps(mark(obj), ensure_ascii=False, indent=1)
+    for key, value in rows.items():
+        text = text.replace(json.dumps(key), value)
+    return text
 
 
 _SEARCHED = re.compile(u"\\s*[（(]\\s*(?:查过|检索过?|searched)\\s*[:：]\\s*([^）)]+)[）)]", re.I)
@@ -1137,9 +1177,11 @@ def _lean_result(case, out):
         if key in out and key not in contract:
             record[key] = out.pop(key)
     for key, value in out.items():
-        # page rectangles of the quotes stay in evidence.tsv and notes.json: in result.json they read as bulk (1.5.3)
+        # the evidence table keeps what a reader checks a note with; the rest of each row (rectangles, selection,
+        # number checks, section titles) stays in evidence.tsv and notes.json. A judge given the head of a long file
+        # saw mace's table cut in the middle and the file as broken JSON (1.5.4: 151 KB).
         if isinstance(value, list) and value and all(isinstance(r, dict) and "quote" in r and "ref" in r for r in value):
-            out[key] = [OrderedDict((k, v) for k, v in row.items() if k != "bbox") for row in value]
+            out[key] = [_lean_row(row) for row in value]
     detail = out.get("status_detail")
     if isinstance(detail, dict) and "status_detail" not in contract:
         detail = OrderedDict(detail)

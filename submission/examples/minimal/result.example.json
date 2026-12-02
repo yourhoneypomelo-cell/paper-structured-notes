@@ -157,17 +157,9 @@
     {
       "ref": "E1",
       "locator": "L9 §Abstract ¶1 s2",
-      "page": null,
       "source_line": 9,
-      "section": "Abstract",
-      "paragraph": 1,
       "block": "B005",
-      "sentences": [2],
-      "type": "para",
       "quote": "Raising the stirring speed from 200 rpm to 600 rpm increased the yield from 61.0% to 84.5%.",
-      "verbatim": true,
-      "numbers_check": "pass",
-      "sentence_selected_by": "explicit",
       "used_in": [
         "summary"
       ]
@@ -175,17 +167,9 @@
     {
       "ref": "E2",
       "locator": "L9 §Abstract ¶1 s3",
-      "page": null,
       "source_line": 9,
-      "section": "Abstract",
-      "paragraph": 1,
       "block": "B005",
-      "sentences": [3],
-      "type": "para",
       "quote": "Above 600 rpm the yield did not improve further.",
-      "verbatim": true,
-      "numbers_check": "pass",
-      "sentence_selected_by": "explicit",
       "used_in": [
         "summary"
       ]
@@ -193,17 +177,9 @@
     {
       "ref": "E3",
       "locator": "L15 §1 ¶1 s3",
-      "page": null,
       "source_line": 15,
-      "section": "1 Introduction",
-      "paragraph": 1,
       "block": "B007",
-      "sentences": [3],
-      "type": "para",
       "quote": "This work asks at which stirring speed the yield stops depending on mass transfer.",
-      "verbatim": true,
-      "numbers_check": "n/a",
-      "sentence_selected_by": "explicit",
       "used_in": [
         "paper_card.research_question",
         "section_notes[0].points[1]"
@@ -212,17 +188,9 @@
     {
       "ref": "E4",
       "locator": "L21 §2 ¶1 s1",
-      "page": null,
       "source_line": 21,
-      "section": "2 Methods",
-      "paragraph": 1,
       "block": "B009",
-      "sentences": [1],
-      "type": "para",
       "quote": "Reactions were run in a 250 mL batch reactor at 80 °C for 120 min.",
-      "verbatim": true,
-      "numbers_check": "pass",
-      "sentence_selected_by": "explicit",
       "used_in": [
         "paper_card.data_materials",
         "paper_card.key_conditions",
@@ -232,17 +200,9 @@
     {
       "ref": "E5",
       "locator": "L21 §2 ¶1 s4",
-      "page": null,
       "source_line": 21,
-      "section": "2 Methods",
-      "paragraph": 1,
       "block": "B009",
-      "sentences": [4],
-      "type": "para",
       "quote": "Each condition was repeated three times.",
-      "verbatim": true,
-      "numbers_check": "pass",
-      "sentence_selected_by": "explicit",
       "used_in": [
         "paper_card.data_materials"
       ]
@@ -250,17 +210,9 @@
     {
       "ref": "E6",
       "locator": "L21 §2 ¶1 s3",
-      "page": null,
       "source_line": 21,
-      "section": "2 Methods",
-      "paragraph": 1,
       "block": "B009",
-      "sentences": [3],
-      "type": "para",
       "quote": "Stirring speeds of 200, 400, 600 and 800 rpm were tested.",
-      "verbatim": true,
-      "numbers_check": "pass",
-      "sentence_selected_by": "explicit",
       "used_in": [
         "paper_card.methods",
         "section_notes[1].points[1]"
@@ -269,17 +221,9 @@
     {
       "ref": "E7",
       "locator": "L21 §2 ¶1 s2",
-      "page": null,
       "source_line": 21,
-      "section": "2 Methods",
-      "paragraph": 1,
       "block": "B009",
-      "sentences": [2],
-      "type": "para",
       "quote": "The acid to alcohol molar ratio was 1:3 and the catalyst loading was 2.0 wt%.",
-      "verbatim": true,
-      "numbers_check": "pass",
-      "sentence_selected_by": "explicit",
       "used_in": [
         "paper_card.key_conditions"
       ]
@@ -287,17 +231,9 @@
     {
       "ref": "E8",
       "locator": "L27 §3 ¶1 s2",
-      "page": null,
       "source_line": 27,
-      "section": "3 Results",
-      "paragraph": 1,
       "block": "B011",
-      "sentences": [2],
-      "type": "para",
       "quote": "The yield rose from 61.0% at 200 rpm to 84.5% at 600 rpm.",
-      "verbatim": true,
-      "numbers_check": "pass",
-      "sentence_selected_by": "explicit",
       "used_in": [
         "paper_card.main_findings[0]"
       ]
@@ -305,17 +241,9 @@
     {
       "ref": "E9",
       "locator": "L27 §3 ¶1 s2-3",
-      "page": null,
       "source_line": 27,
-      "section": "3 Results",
-      "paragraph": 1,
       "block": "B011",
-      "sentences": [2, 3],
-      "type": "para",
       "quote": "The yield rose from 61.0% at 200 rpm to 84.5% at 600 rpm. At 800 rpm the yield was 84.9%, which is within the experimental error of 1.2 percentage points.",
-      "verbatim": true,
-      "numbers_check": "pass",
-      "sentence_selected_by": "explicit",
       "used_in": [
         "paper_card.main_findings[1]"
       ]
@@ -323,17 +251,9 @@
     {
       "ref": "E10",
       "locator": "L47 §5 ¶1",
-      "page": null,
       "source_line": 47,
-      "section": "5 Conclusion",
-      "paragraph": 1,
       "block": "B017",
-      "sentences": [1],
-      "type": "para",
       "quote": "For this model esterification a stirring speed of 600 rpm is sufficient; faster stirring gives no further gain in yield.",
-      "verbatim": true,
-      "numbers_check": "pass",
-      "sentence_selected_by": "whole",
       "used_in": [
         "paper_card.conclusions",
         "section_notes[4].points[0]"
@@ -342,17 +262,9 @@
     {
       "ref": "E11",
       "locator": "L41 §4 ¶1 s2",
-      "page": null,
       "source_line": 41,
-      "section": "4 Discussion",
-      "paragraph": 1,
       "block": "B015",
-      "sentences": [2],
-      "type": "para",
       "quote": "A limitation of this study is that only one reactor size was used, so the threshold may differ at larger scale.",
-      "verbatim": true,
-      "numbers_check": "n/a",
-      "sentence_selected_by": "explicit",
       "used_in": [
         "paper_card.limitations[0]"
       ]
@@ -360,17 +272,9 @@
     {
       "ref": "E12",
       "locator": "L41 §4 ¶1 s3",
-      "page": null,
       "source_line": 41,
-      "section": "4 Discussion",
-      "paragraph": 1,
       "block": "B015",
-      "sentences": [3],
-      "type": "para",
       "quote": "The results hold for the stated temperature and catalyst loading.",
-      "verbatim": true,
-      "numbers_check": "n/a",
-      "sentence_selected_by": "explicit",
       "used_in": [
         "paper_card.preconditions[0]"
       ]
@@ -378,17 +282,9 @@
     {
       "ref": "E13",
       "locator": "L15 §1 ¶1 s1",
-      "page": null,
       "source_line": 15,
-      "section": "1 Introduction",
-      "paragraph": 1,
       "block": "B007",
-      "sentences": [1],
-      "type": "para",
       "quote": "Mass transfer can limit the rate of liquid-phase esterification (LPE) when the two phases mix poorly.",
-      "verbatim": true,
-      "numbers_check": "n/a",
-      "sentence_selected_by": "explicit",
       "used_in": [
         "section_notes[0].points[0]",
         "knowledge_points[0].statement"
@@ -397,74 +293,45 @@
     {
       "ref": "E14",
       "locator": "L32 §3 table row3",
-      "page": null,
       "source_line": 32,
-      "section": "3 Results",
-      "paragraph": null,
       "block": "B013",
-      "sentences": [3],
-      "type": "table",
       "quote": "400 | 75.3",
-      "verbatim": false,
-      "quote_note": "表格按行读出，单元格之间以 | 分隔，不是页面排版",
-      "numbers_check": "pass",
-      "sentence_selected_by": "explicit",
       "used_in": [
         "section_notes[2].points[0]"
-      ]
+      ],
+      "verbatim": false,
+      "quote_note": "表格按行读出，单元格之间以 | 分隔，不是页面排版"
     },
     {
       "ref": "E15",
       "locator": "L32 §3 table row4",
-      "page": null,
       "source_line": 32,
-      "section": "3 Results",
-      "paragraph": null,
       "block": "B013",
-      "sentences": [4],
-      "type": "table",
       "quote": "600 | 84.5",
-      "verbatim": false,
-      "quote_note": "表格按行读出，单元格之间以 | 分隔，不是页面排版",
-      "numbers_check": "pass",
-      "sentence_selected_by": "explicit",
       "used_in": [
         "section_notes[2].points[1]"
-      ]
+      ],
+      "verbatim": false,
+      "quote_note": "表格按行读出，单元格之间以 | 分隔，不是页面排版"
     },
     {
       "ref": "E16",
       "locator": "L32 §3 table row5",
-      "page": null,
       "source_line": 32,
-      "section": "3 Results",
-      "paragraph": null,
       "block": "B013",
-      "sentences": [5],
-      "type": "table",
       "quote": "800 | 84.9",
-      "verbatim": false,
-      "quote_note": "表格按行读出，单元格之间以 | 分隔，不是页面排版",
-      "numbers_check": "pass",
-      "sentence_selected_by": "explicit",
       "used_in": [
         "section_notes[2].points[1]"
-      ]
+      ],
+      "verbatim": false,
+      "quote_note": "表格按行读出，单元格之间以 | 分隔，不是页面排版"
     },
     {
       "ref": "E17",
       "locator": "L41 §4 ¶1 s1",
-      "page": null,
       "source_line": 41,
-      "section": "4 Discussion",
-      "paragraph": 1,
       "block": "B015",
-      "sentences": [1],
-      "type": "para",
       "quote": "The plateau above 600 rpm indicates that the reaction is no longer limited by mass transfer.",
-      "verbatim": true,
-      "numbers_check": "pass",
-      "sentence_selected_by": "explicit",
       "used_in": [
         "section_notes[3].points[0]",
         "knowledge_points[1].statement"

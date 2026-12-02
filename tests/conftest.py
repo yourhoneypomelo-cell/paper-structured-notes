@@ -187,6 +187,21 @@ class Case(object):
                     result["status_detail"].update(value)
                 elif key not in result:
                     result[key] = value
+        notes = os.path.join(self.out, "notes.json")
+        if os.path.isfile(notes):
+            # the full evidence rows (D66 keeps a short form of each in result.json)
+            with open(notes, "r", encoding="utf-8") as fh:
+                full = dict((row["ref"], row) for row in json.load(fh, object_pairs_hook=OrderedDict).get("evidence") or [])
+            for key, value in result.items():
+                if isinstance(value, list) and value and all(isinstance(r, dict) and "quote" in r and "ref" in r
+                                                             for r in value):
+                    merged = []
+                    for row in value:
+                        whole = OrderedDict(full.get(row["ref"]) or row)
+                        if "used_in" in row:
+                            whole["used_in"] = row["used_in"]   # (result.json names the fields as the contract does)
+                        merged.append(whole)
+                    result[key] = merged
         return result
 
     def index(self):
