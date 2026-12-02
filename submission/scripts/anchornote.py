@@ -1028,7 +1028,7 @@ def _print_unit(out, paths, case, index, guide, baseline, unit, shown, shown_dat
                 for line in summary:
                     out.add(line)
                 room -= sum(len(line) for line in summary)
-        lines, seen, left = an_guide.unit_source(unit, index, room, an_guide.cited_sentences(template), noted)
+        lines, seen, left = an_guide.unit_source(unit, index, room, an_guide.cited_sentences(template), noted, lang)
         seen = list(first) + list(seen)
         over = out.size + sum(len(line) + 1 for line in lines) + fixed - len(head) - an_guide.STEP_CHARS
         while over > 0 and len(lines) > 2:
@@ -1044,9 +1044,17 @@ def _print_unit(out, paths, case, index, guide, baseline, unit, shown, shown_dat
             names = (u"、" if lang == "zh" else u", ").join(clip(s["title"], 30) for s in folded)
             out.add((u"   这一步的节下有小节：%s。每个小节至少写一条要点。" if lang == "zh"
                      else u"   This step holds the sub-sections %s: give each at least one point.") % names)
+        # a section with no prose of its own (mace '5 Results'): its heading is all there is to cite
+        parts_only = [item for item in draft["notes"]["sections"] if item.get("_parts_only") and item["sec"] in unit["secs"]]
+        for item in parts_only:
+            out.add((u"   %s「%s」没有自己的正文，只有小节：不写要点（标题不是出处）；“概括”写一句它分成哪几部分、各回答什么，“作用”“承接”各一句。"
+                     if lang == "zh" else
+                     u"   %s '%s' has no text of its own, only sub-sections: write no points (a heading is no evidence); "
+                     u"'summary' says in one sentence what its parts are and what each answers; one sentence each for 'role' and 'link'.")
+                    % (item["sec"], clip(item.get("title") or u"", 30)))
         # sub-sections noted on their own (mace '5 Results' repeated what 5.1 and 5.2 said)
         parts = [s for s in index["sections"] if s.get("parent") in unit["secs"] and s["id"] in noted
-                 and s["id"] not in unit["secs"]]
+                 and s["id"] not in unit["secs"] and s["parent"] not in [item["sec"] for item in parts_only]]
         if parts:
             names = (u"、" if lang == "zh" else u", ").join(clip(s["title"], 30) for s in parts)
             out.add((u"   %s 另有自己的笔记：这里只写本节开头那段自己的内容，同一事实只写一次。" if lang == "zh"

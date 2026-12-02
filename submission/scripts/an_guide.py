@@ -469,10 +469,12 @@ def baseline_draft(case, index):
         item["role"] = ROLES[lang][_zone(section, by_id)]
         item["summary"] = u""
         if not picks:
-            # a parent with no prose of its own: its points stand under its parts (mace '5 Results')
+            # a parent with no prose of its own: its points stand under its parts (mace '5 Results'); a point
+            # of its own could only cite its heading, which judges read as no evidence
             names = (u"、" if lang == "zh" else u", ").join(_clip(part["title"], 40) for part in parts)
             item["summary"] = (u"本节分为 %s %d 部分，要点见各部分。" if lang == "zh"
                                else u"This section has %s, %d parts; their points follow.") % (names, len(parts))
+            item["_parts_only"] = True
         item["points"] = [u"%s %s" % (_clip(text), tag(block, number, total)) for block, number, total, text in picks]
         item["link"] = u""
         sections.append(item)
@@ -509,13 +511,69 @@ def baseline_draft(case, index):
 
 # ----------------------------------------------------------------------------- units
 
+def _shares(sizes, room):
+    """The room of a step for each of its sections: a short section whole, the rest shared by length among the long.
+
+    (Shared by length alone, '6 Discussions' next to a long appendix kept its heading only: mace.)
+    """
+    shares = [0.0] * len(sizes)
+    rest = list(range(len(sizes)))
+    while rest:
+        fair = room / float(len(rest))
+        short = [i for i in rest if sizes[i] <= fair]
+        if not short:
+            break
+        for i in short:
+            shares[i] = float(sizes[i])
+            room -= sizes[i]
+        rest = [i for i in rest if i not in short]
+    total = float(sum(sizes[i] for i in rest)) or 1.0
+    for i in rest:
+        shares[i] = room * sizes[i] / total
+    return shares
+
+
 def plan_units(case, index, baseline):
     """The steps of guided mode: section units in the order of the paper, then card, terms and contract fields."""
     by_id = section_map(index)
-    groups = [[item["sec"]] for item in baseline["notes"]["sections"]]
+    groups, waiting = [], []
+    for item in baseline["notes"]["sections"]:
+        if item.get("_parts_only"):
+            # no prose of its own: it rides with its first part instead of taking a request (mace '5 Results')
+            waiting.append(item["sec"])
+            continue
+        groups.append(waiting + [item["sec"]])
+        waiting = []
+    if waiting:
+        if groups:
+            groups[-1] += waiting
+        else:
+            groups.append(waiting)
+    planned = set(sec for group in groups for sec in group)
+    children = {}
+    for section in index["sections"]:
+        children.setdefault(section.get("parent"), []).append(section["id"])
+
+    def elsewhere(sec):
+        return sum(by_id[child].get("chars", 0) if child in planned else elsewhere(child) for child in children.get(sec, []))
+
+    def size(sec):
+        # the text a step of this section shows: its range without the sub-sections that have steps of their own
+        # (a section's chars count its sub-sections: zh-novelty '2 研究结果' holds 2.1 to 2.4)
+        return by_id[sec].get("chars", 0) - elsewhere(sec)
+
+    sizes = dict((sec, size(sec)) for sec in planned)
+    # text hidden in a results section costs twice: its values and tables are what judges miss most (mace)
+    weights = dict((sec, 2.0 if _zone(by_id[sec], by_id) == "result" else 1.0) for sec in planned)
+
+    def hidden(group):
+        shares = _shares([sizes[sec] for sec in group], UNIT_CHARS)
+        return sum(weights[sec] * (sizes[sec] - share) for sec, share in zip(group, shares))
+
     while len(groups) > MAX_SECTION_UNITS:
-        sizes = [sum(by_id[sec].get("chars", 0) for sec in a + b) for a, b in zip(groups, groups[1:])]
-        k = sizes.index(min(sizes))
+        # the two neighbours whose merge hides the least text; among equals, the smallest pair
+        costs = [(hidden(a + b) - hidden(a) - hidden(b), sum(sizes[sec] for sec in a + b)) for a, b in zip(groups, groups[1:])]
+        k = costs.index(min(costs))
         groups[k:k + 2] = [groups[k] + groups[k + 1]]
     units = [OrderedDict([("id", "u%02d" % number), ("kind", "section"), ("secs", group)])
              for number, group in enumerate(groups, 1)]
@@ -560,17 +618,77 @@ def abstract_lines(index, room=1400):
     return lines, shown
 
 
-def unit_source(unit, index, room=UNIT_CHARS, keep=(), noted=()):
+_MENTION = (
+    (re.compile(u"(?<![附A-Za-z])(?:Fig(?:ure|s)?\\.?|图)\\s*(\\d{1,2})(?!\\d)"), "Figure"),
+    (re.compile(u"(?<![附A-Za-z])(?:Table|Tab\\.|表)\\s*(\\d{1,2})(?!\\d)"), "Table"),
+    (re.compile(u"附图\\s*(\\d{1,2})(?!\\d)"), "Appendix Figure"),
+    (re.compile(u"附表\\s*(\\d{1,2})(?!\\d)"), "Appendix Table"),
+)
+
+
+def _float_blocks(blocks, at):
+    """The blocks of the float whose caption stands at blocks[at]: the caption with its table, or with the
+    words of its figure (figure text, unlabelled formula text) next to it on the same page."""
+    caption = blocks[at]
+    table = "Table" in (caption.get("label") or "")
+
+    def part(block):
+        return (block.get("doc") == caption.get("doc") and block.get("page") == caption.get("page")
+                and (block["type"] in ("table", "figtext") or (block["type"] == "equation" and not block.get("label"))))
+
+    start = at
+    while not table and start > 0 and part(blocks[start - 1]):
+        start -= 1      # (a figure stands above its caption; a table below it)
+    end = at + 1
+    while end < len(blocks) and part(blocks[end]):
+        end += 1
+    return blocks[start:end]
+
+
+def float_owners(index, plan):
+    """Where each figure and table is discussed and printed, by the sections of the plan.
+
+    Returns ({(doc, label): [sections whose text names it, in order]}, {(doc, label): position of its caption}).
+    A float is printed where the layout put it, often a page after the text that discusses it (mace:
+    Figure 2 is discussed in 5.1 and printed in 5.2; Table 2 holds the timings 5.2 reports).
+    """
+    by_id = section_map(index)
+
+    def owner(sec):
+        while sec and sec not in plan:
+            sec = (by_id.get(sec) or {}).get("parent")
+        return sec
+
+    named, printed = {}, {}
+    for at, block in enumerate(index["blocks"]):
+        if block["type"] == "caption" and block.get("label"):
+            printed.setdefault((block.get("doc"), block["label"]), at)
+        elif block["type"] in TEXT_TYPES:
+            sec = owner(block.get("sec"))
+            if not sec:
+                continue
+            for regex, kind in _MENTION:
+                for number in regex.findall(block["text"]):
+                    found = named.setdefault((block.get("doc"), "%s %d" % (kind, int(number))), [])
+                    if sec not in found:
+                        found.append(sec)
+    return named, printed
+
+
+def unit_source(unit, index, room=UNIT_CHARS, keep=(), noted=(), lang="zh"):
     """The blocks of a section unit as the reading copy shows them. Returns (lines, ids shown, ids left out).
 
     The room is shared among the sections of the unit by their length, so that each of them is seen from
     its start. The blocks named in `keep` (those the template of the unit cites) are shown in any case:
     an anchor the model is handed must point at text it can see. A section whose sub-sections have steps
-    of their own (`noted` names every section of the plan) shows the text before its first sub-section.
+    of their own (`noted` names every section of the plan) leaves their text to their steps.
+    A figure or table the text of a section names but the layout printed elsewhere follows that section;
+    a caption printed in a section whose text does not name it says which section discusses it.
     """
     by_id = section_map(index)
     lines, shown, left = [], [], []
     keep = keep if isinstance(keep, dict) else dict((block, None) for block in keep)
+    plan = set(noted) | set(unit["secs"])
     per_section = []
     for sec in unit["secs"]:
         section = by_id[sec]
@@ -578,18 +696,42 @@ def unit_source(unit, index, room=UNIT_CHARS, keep=(), noted=()):
         blocks = [block for block in index["blocks"]
                   if first <= int(block["id"][1:]) <= last and block["type"] != "reference"
                   and block.get("doc") == section.get("doc")]
-        inner = [other for other in noted if other != sec and other in by_id
-                 and by_id[other].get("doc") == section.get("doc")
-                 and first <= int(by_id[other]["first"][1:]) and int(by_id[other]["last"][1:]) <= last]
-        if inner and any(block.get("sec") == sec and block["type"] in TEXT_TYPES for block in blocks):
-            blocks = [block for block in blocks if block.get("sec") == sec or block["id"] in keep]
+        inner = set(other for other in noted if other != sec and other in by_id
+                    and by_id[other].get("doc") == section.get("doc")
+                    and first <= int(by_id[other]["first"][1:]) and int(by_id[other]["last"][1:]) <= last)
+        if inner:
+            def under_inner(block_sec):
+                while block_sec and block_sec != sec:
+                    if block_sec in inner:
+                        return True
+                    block_sec = (by_id.get(block_sec) or {}).get("parent")
+                return False
+            blocks = [block for block in blocks if not under_inner(block.get("sec")) or block["id"] in keep]
         per_section.append((sec, section, [(block, render_block(block)) for block in blocks]))
-    total = sum(len(text) for _, _, rows in per_section for _, text in rows) or 1
-    spare = room
-    seen = set()
+    named, printed = float_owners(index, plan)
+    in_unit = set(block["id"] for _, _, rows in per_section for block, _ in rows)
+    extras, taken = {}, set()
     for sec, section, rows in per_section:
-        size = sum(len(text) for _, text in rows)
-        share = room if total <= room else max(500, int(room * float(size) / total))
+        for block, _ in rows:
+            if block["type"] not in TEXT_TYPES:
+                continue
+            for regex, kind in _MENTION:
+                for number in regex.findall(block["text"]):
+                    key = (block.get("doc"), "%s %d" % (kind, int(number)))
+                    at = printed.get(key)
+                    if at is None or key in taken or index["blocks"][at]["id"] in in_unit:
+                        continue
+                    taken.add(key)
+                    extras.setdefault(sec, []).append((key[1], _float_blocks(index["blocks"], at)))
+    extra_size = sum(len(render_block(b)) for groups in extras.values() for _, group in groups for b in group)
+    reserve = min(extra_size, room // 4)    # (the section's own text first: mace 5.2 lost its timings to Table 2)
+    spare = room - reserve
+    room -= reserve
+    extra_left = reserve
+    shares = _shares([sum(len(text) for _, text in rows) for _, _, rows in per_section], room)
+    seen = set()
+    for (sec, section, rows), share in zip(per_section, shares):
+        share = max(500, int(share))
         pages = (u" (p.%s-%s)" % (section["page_start"], section.get("page_end"))) if section.get("page_start") else u""
         lines.append(u"--- %s %s%s ---" % (sec, section["title"], pages))
         used = 0
@@ -616,8 +758,43 @@ def unit_source(unit, index, room=UNIT_CHARS, keep=(), noted=()):
             seen.add(block["id"])
             used += len(text)
             spare -= len(text)
+            others = [s for s in named.get((block.get("doc"), block.get("label")), []) if s != sec]
+            if block["type"] == "caption" and others and sec not in named[(block.get("doc"), block["label"])]:
+                there = by_id[others[0]]
+                lines.append((u"  （本节正文没有提到 %s；讨论它的是 %s「%s」：它的内容写进那一节的要点）" if lang == "zh"
+                              else u"  (The text of this section does not name %s; %s '%s' discusses it: note it there.)")
+                             % (block["label"], others[0], _clip(there["title"], 30)))
         if cut:
             lines.append(u"  （%s 还有 %d 块没显示全）" % (sec, cut))
+        for label, group in extras.get(sec) or []:
+            rows = [(block, render_block(block)) for block in group if block["id"] not in seen]
+            room_here = extra_left + spare - 120     # (the line that says where the float is printed)
+            over = sum(len(text) for _, text in rows) - room_here
+            if over > 0:
+                # the caption whole; a long table or figure text cut down to what is left, with the way to the rest
+                cut_rows = []
+                for block, text in rows:
+                    if over > 0 and block["type"] != "caption" and len(text) - over >= 300:
+                        keep_chars = len(text) - over - 60
+                        text = text[:keep_chars].rstrip() + u" …(show --blocks %s --full)" % block["id"]
+                        over = 0
+                    cut_rows.append((block, text))
+                rows = cut_rows if over <= 0 else [(block, text) for block, text in rows if block["type"] == "caption"]
+            size = sum(len(text) for _, text in rows)
+            if not rows or size > room_here:
+                continue
+            caption = [block for block in group if block["type"] == "caption"][0]
+            home = by_id.get(caption.get("sec")) or {}
+            lines.append((u"--- 本节正文提到的 %s（印在 %s「%s」，p.%s）：它的内容写进本节要点 ---" if lang == "zh"
+                          else u"--- %s, named in this section and printed in %s '%s' (p.%s): note it with this section ---")
+                         % (label, caption.get("sec"), _clip(home.get("title") or u"", 30), caption.get("page")))
+            for block, text in rows:
+                lines.append(text)
+                shown.append(block["id"])
+                seen.add(block["id"])
+            take = min(size, extra_left)
+            extra_left -= take
+            spare -= size - take
     return lines, shown, left
 
 
@@ -758,8 +935,9 @@ def unit_template(unit, draft, case, lang="zh", index=None, marks=None, soft=())
             if len(unit["secs"]) > 1:
                 lines.append(u"## %s %s" % (sec, _clip(item.get("title") or u"", 30)))
             points = item.get("points") or []
-            lines.append(flag(key("points", SECTION_KEYS["points"]) + colon.rstrip(), -1 in hits and not points))
-            lines += [flag(u"- %s" % point, k in hits) for k, point in enumerate(points)] or [u"- "]
+            if not item.get("_parts_only"):
+                lines.append(flag(key("points", SECTION_KEYS["points"]) + colon.rstrip(), -1 in hits and not points))
+                lines += [flag(u"- %s" % point, k in hits) for k, point in enumerate(points)] or [u"- "]
             lines.append(flag(key("summary", SECTION_KEYS["summary"]) + colon + (item.get("summary") or u""),
                               -1 in hits and bool(points)))
             lines.append(key("role", SECTION_KEYS["role"]) + colon + (item.get("role") or u""))
@@ -1039,7 +1217,7 @@ def compose(baseline, units, accepted, source):
                 for key in ("role", "summary", "link"):
                     if item.get(key):
                         target[key] = item[key]
-                if item.get("points"):
+                if item.get("points") and not target.get("_parts_only"):
                     target["points"] = list(item["points"])
         elif unit["kind"] == "card":
             for name, value in content["card"].items():
@@ -1153,8 +1331,11 @@ def unit_issues(unit, draft, report, content):
     issues += [issue for issue in report["warnings"] if issue["code"] == "key_note_unanchored"
                and any(issue["path"].startswith(p) for p in prefixes)]
     if unit["kind"] == "section":
+        parts_only = set(item["sec"] for item in draft["notes"]["sections"] if item.get("_parts_only"))
         for sec in unit["secs"]:
             item = content["sections"].get(sec)
+            if sec in parts_only:
+                continue
             if not item or not item.get("points"):
                 issues.append({"code": "unit_no_points", "path": sec, "message": u"%s 没有要点" % sec,
                                "hint": u"在“要点：”下面写 2 到 4 行，每行以“- ”开头、以 [@块号.句号] 结尾"})
