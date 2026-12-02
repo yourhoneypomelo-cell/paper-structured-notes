@@ -568,6 +568,42 @@ def test_an_environment_file_case_json_does_not_name_is_not_taken(make_case):
     assert not [b for b in case.index()["blocks"] if u"知识离心度" in b["text"]], out[-600:]
 
 
+def _english_paper_with_intro():
+    return _english_paper().replace("## 5 Results\n\n", "## 5 Results\n\nThis section reports the learning curves "
+                                    "and the cost of the model on the benchmarks we used for all experiments.\n\n")
+
+
+def test_a_step_over_a_parent_whose_parts_are_noted_says_not_to_repeat(make_case):
+    """mace v8.4: '5 Results' repeated the points of 5.1 and 5.2 (E107, E105) in both places."""
+    case = make_case(paper=_english_paper_with_intro(), paper_name="paper.md")
+    case.run("prepare")
+    code, out = case.run("step")
+    for _ in range(10):
+        head = [l for l in out.splitlines() if l.startswith(u"===== 第")]
+        if head and "5 Results" in head[0]:
+            break
+        code, out = case.run("step", "--skip")
+    assert head and "5 Results" in head[0], out[:800]
+    assert u"同一事实只写一次" in out or "only once" in out, out[:1500]
+
+
+def test_rules_ask_for_arabic_digits():
+    """mace v8.4: 'two 次消息传递迭代', 'five or six 次迭代' in Chinese notes."""
+    import anchornote
+    assert u"阿拉伯数字" in u" ".join(anchornote.RULES["zh"]["section"])
+
+
+def test_an_abstract_section_opens_the_outline_and_is_not_required(make_case):
+    """Judges on mace and zh-novelty: the outline had no entry for the abstract."""
+    case = make_case(paper=_english_paper(), paper_name="paper.md")
+    case.run("prepare")
+    titles = dict((s["id"], s["title"]) for s in case.index()["sections"])
+    noted = [titles[item["sec"]] for item in _json(case, "baseline.json")["notes"]["sections"]]
+    assert noted and noted[0] == "Abstract", noted
+    import an_index
+    assert "Abstract" not in [s["title"] for s in an_index.note_sections(case.index())]
+
+
 def test_an_appendix_with_content_is_planned_and_noted_but_not_required(make_case):
     """zh-novelty: appendices A to C held the group sizes; no unit showed them and coverage was 65%."""
     case = make_case(paper=PAPER, paper_name="paper.md")

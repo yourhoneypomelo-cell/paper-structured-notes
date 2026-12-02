@@ -3560,4 +3560,7 @@ def note_sections(index, large=9000, appendix=False):
                 chosen.append(section)
     if not chosen:
         chosen = [s for s in index["sections"] if s["kind"] in ("front", "abstract", "body")]
-    return chosen + extra
+    # an Abstract section of its own opens the outline (judges on mace and zh-novelty), noted but not required
+    lead = [s for s in index["sections"] if appendix and s["kind"] == "abstract" and s.get("chars", 0) >= 60
+            and s not in chosen]
+    return lead + chosen + extra

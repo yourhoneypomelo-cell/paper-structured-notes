@@ -744,7 +744,7 @@ RULES = {
         "abstract": u"--- 摘要（全文的概览，可以引用）---",
         "section": [
             u"1. “要点”每条一行，以“- ”开头：一句话只写一个事实（做了什么、在什么条件下、得到多少、说明什么），句末写出处 [@块号.句号]。",
-            u"2. 出处只用上面原文里的块号。{2} 表示第 2 句，第一句是 1；一块只有一句就写 [@块号]。数字和单位照原文写，不换算。",
+            u"2. 出处只用上面原文里的块号。{2} 表示第 2 句，第一句是 1；一块只有一句就写 [@块号]。数字和单位照原文写，不换算；英文原文里的数词写成阿拉伯数字（two → 2）。",
             u"3. 每节写 3 到 6 条要点，长节和结果节可写到 10 条：数据、方法条件、主要数值、结论各有着落。原句里的限定词（“约”“可能”“部分”“在…条件下”）要保留。",
             u"4. “概括”写一句总括，不带出处；“承接”写这一节和前后章节的关系，一句；“作用”写这一节在本文论证里具体做了什么（一句，用本文的内容，不要只留“提出问题并交代背景”这类通用话）。",
             u"5. 下面已填好程序按原句挑的要点：把每条改写成你自己的一句话（更短、更清楚），也可以换成更要紧的句子。",
@@ -1044,6 +1044,14 @@ def _print_unit(out, paths, case, index, guide, baseline, unit, shown, shown_dat
             names = (u"、" if lang == "zh" else u", ").join(clip(s["title"], 30) for s in folded)
             out.add((u"   这一步的节下有小节：%s。每个小节至少写一条要点。" if lang == "zh"
                      else u"   This step holds the sub-sections %s: give each at least one point.") % names)
+        # sub-sections noted on their own (mace '5 Results' repeated what 5.1 and 5.2 said)
+        parts = [s for s in index["sections"] if s.get("parent") in unit["secs"] and s["id"] in noted
+                 and s["id"] not in unit["secs"]]
+        if parts:
+            names = (u"、" if lang == "zh" else u", ").join(clip(s["title"], 30) for s in parts)
+            out.add((u"   %s 另有自己的笔记：这里只写本节开头那段自己的内容，同一事实只写一次。" if lang == "zh"
+                     else u"   %s have notes of their own: write here only what this section's own opening says, each fact only once.")
+                    % names)
         shown.update(seen)
         save_shown(paths, shown, shown_data)
         # what the source of this step holds decides which of the reading rules are printed with it

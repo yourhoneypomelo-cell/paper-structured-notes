@@ -24,6 +24,7 @@ import glob
 import io
 import json
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -35,6 +36,9 @@ LEDGER = os.path.join(ROOT, "docs", "reports", "cross-model", "ledger.json")
 MODELS = ("qwen3.8-27b", "deepseek-v4.1-flash",                                   # R15, Bohrium gateway
           "z-ai/glm-5.3-flash", "inclusionai/ling-3.1-flash", "gpt-6-luna")          # R16, commandcode
 TOLERANCE = 2.0
+# a run that ended on the provider's side (quota, credits, local memory) is a service failure, not a result
+SERVICE_FAILURE = re.compile(r"plan_exhausted|insufficient credits|Allocation error : not enough memory|"
+                             r"ECONNREFUSED|PI_AI_ERROR: 5\d\d", re.I)
 
 
 def skill_hash(folder):
@@ -63,6 +67,17 @@ def collect(runs_dir, judge_dir):
         if run.get("model") not in MODELS:
             continue
         name = os.path.basename(run_dir)
+        stderr = os.path.join(run_dir, "stderr.txt")
+        if os.path.isfile(stderr):
+            with io.open(stderr, encoding="utf-8", errors="replace") as handle:
+                tail = handle.read()[-4000:]
+            if SERVICE_FAILURE.search(tail):
+                # the statement: 'actual service failures are paused separately'; such a run says nothing of the Skill
+                ledger.setdefault("service_failures", [])
+                if name not in ledger["service_failures"]:
+                    ledger["service_failures"].append(name)
+                known.pop(name, None)
+                continue
         sha = None
         if run.get("condition") == "skill":
             sha = folder_hash(os.path.join(run_dir, "skills", "weekly-skill"))   # the copy the run used
